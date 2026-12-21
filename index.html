@@ -735,6 +735,23 @@ async function attachMicToPeers(){
     if(!hasAudio){ try{pc.addTrack(micTrack,micStreamOut);}catch(e){console.warn(e)} }
   }
 }
+async function ensureCaptainToken(){
+  try{
+    let t=''; try{t=localStorage.getItem('tar_idtoken')||'';}catch(e){}
+    const inf=t?decodeJwt(t):{};
+    const now=Math.floor(Date.now()/1000);
+    if(t&&inf.exp&&inf.exp>now+120)return t;
+    if(window.TarGoogleLogin&&TarGoogleLogin.silentRefresh){
+      const nt=await new Promise(res=>{
+        window.onTarTokenRefreshed=function(tok){res(tok||'');};
+        try{TarGoogleLogin.silentRefresh();}catch(e){res('');}
+        setTimeout(()=>res(''),12000);
+      });
+      if(nt){ try{localStorage.setItem('tar_idtoken',nt);}catch(e){} return nt; }
+    }
+    return t;
+  }catch(e){return '';}
+}
 async function joinRoom(roomOverride){
   if(S.joining) return; S.joining=true;
   saveServerUrlFromInput();
@@ -759,8 +776,10 @@ async function joinRoom(roomOverride){
     S.listenOnly=true;
   }
   try{
-    const res=await api('/api/join',{room,name,role});
+    if(typeof window!=='undefined'&&window.tarCaptainOn){try{await ensureCaptainToken();}catch(e){}}
+    const res=await api('/api/join',{room,name,role,idToken:(typeof window!=='undefined'&&window.tarCaptainOn)?(function(){try{return localStorage.getItem('tar_idtoken')||'';}catch(e){return '';}})():''});
     S.me.id=res.id; S.room=res.room; S.since=res.seq; S.joined=true; S.meta=res.meta;
+    if(res.captainRejected&&typeof window!=='undefined'&&window.tarCaptainOn){ try{ toast(res.captainRejected==='not_configured'?'👑 Captain verify fail: server par CAPTAIN_EMAIL set nahi hai — Render Environment me captain ki Gmail add karo (steps message me hain).':'👑 Captain verify fail: ye Google account captain nahi hai ya token expire ho gaya — sahi Google account se dobara login karke Join karo.','red'); }catch(e){} }
     S.peers=new Map();
     $('btnJoinMain').disabled=true; $('btnJoinMain').textContent='● Joined';
     $('joinBanner').style.display='none';
@@ -1612,6 +1631,7 @@ async function handleGoogleCredential(resp){
   if(!info.email){ toast('Google login se details nahi mili — dobara try karo.','red'); return; }
   googleSession={email:info.email,name:info.name||'Player',picture:info.picture||'',sub:info.sub||''};
   store.set('tar_google',googleSession);
+  try{localStorage.setItem('tar_idtoken',resp.credential||'');}catch(e){}
   if(info.name)$('playerName').value=info.name;
   setSelfAvatar(googleSession.name,googleSession.picture);
   const savedRoles=store.get('tar_roles_by_email')||{};
@@ -1622,8 +1642,9 @@ async function handleGoogleCredential(resp){
     if(r.profile){
       if(r.profile.name)$('playerName').value=r.profile.name;
       if(r.profile.role)$('roleSelect').value=r.profile.role;
-      googleSession={email:r.profile.email,name:r.profile.name,picture:r.profile.picture||'',sub:r.profile.sub||''};
+      googleSession={email:r.profile.email,name:r.profile.name,picture:r.profile.picture||'',sub:r.profile.sub||'',isCaptain:!!r.isCaptain};
       store.set('tar_google',googleSession);
+      try{if(window.__tarSetCaptain)window.__tarSetCaptain(!!r.isCaptain);}catch(e){}
       setSelfAvatar(googleSession.name,googleSession.picture);
       const all=store.get('tar_roles_by_email')||{}; all[googleSession.email]=$('roleSelect').value; store.set('tar_roles_by_email',all);
       updateGoogleStatus(); renderProfiles(); $('upName').textContent=googleSession.name;
@@ -1749,7 +1770,7 @@ function googleLogout(){
     <div class="cap-box">
       <b>👑 Captain / IGL Mode</b>
       <p class="sub" id="capStatus">Off — only the team captain (IGL) turns this on. Unlocks room lock, kick &amp; force-mute.</p>
-      <input class="f-in" id="capPin" type="password" inputmode="numeric" maxlength="4" placeholder="4-digit Captain PIN" style="margin-top:9px">
+      <p class="sub" id="capAccount" style="margin-top:8px"></p>
       <button class="btn-join" id="btnCaptain" style="width:100%;margin-top:10px" onclick="toggleCaptain()">Turn ON Captain Mode</button>
       <div id="lockRow" style="display:none;margin-top:10px"><button class="btn-ghost" style="width:100%" onclick="toggleControl('locked')"><span id="lockLblSimple">🔒 Lock room</span></button></div>
     </div>
@@ -1758,6 +1779,11 @@ function googleLogout(){
       <p class="sub">Higher (less negative) = stricter noise cut. Applies live while talking.</p>
       <input type="range" id="gateSimple" min="-70" max="-25" value="-50" style="margin-top:8px">
       <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted)"><span>-70 dB open</span><span id="gateSimpleVal">-50 dB</span><span>-25 dB strict</span></div>
+    </div>
+    <div class="cap-box">
+      <b>🧹 Cache &amp; Storage</b>
+      <p class="sub">App cache size: <span id="cacheSizeTxt">…</span>. Login/settings safe rahenge — sirf temporary files saaf hongi.</p>
+      <button class="btn-ghost" style="margin-top:8px" onclick="clearAppCache()">Clear cache now</button>
     </div>
     <div class="cap-box">
       <b>🌐 Team Server</b>
@@ -1773,17 +1799,30 @@ function googleLogout(){
 /* TAR 1.3 simple layer: captain mode, TTS read-aloud, member list, settings */
 (function(){
   var capOn=false;
-  try{capOn=localStorage.getItem('tar_captain_on')==='1';}catch(e){}
+  try{
+    var _flag=localStorage.getItem('tar_captain_on');
+    var _gs0=null; try{_gs0=JSON.parse(localStorage.getItem('tar_google')||'null');}catch(e){}
+    if(_flag==='1')capOn=true;
+    else if(_flag!=='0'&&_gs0&&_gs0.isCaptain)capOn=true;
+    else if(_flag==='1'&&!_gs0)capOn=true;
+  }catch(e){}
   function pinHash(p){var h=7;for(var i=0;i<p.length;i++){h=((h<<5)-h+p.charCodeAt(i)*31)|0;}return 'h'+h;}
   function $(id){return document.getElementById(id);}
   function toast2(msg,cls){ if(window.toast)toast(msg,cls||'green'); }
+  function getGoogleEmail(){
+    var em='';
+    try{if(typeof googleSession!=='undefined'&&googleSession&&googleSession.email)em=googleSession.email;}catch(e){}
+    if(!em){try{var g=JSON.parse(localStorage.getItem('tar_google')||'null'); if(g&&g.email)em=g.email;}catch(e){}}
+    return em||'';
+  }
   function applyCapUI(){
+    window.tarCaptainOn=capOn;
     document.body.classList.toggle('captain',capOn);
-    var b=$('btnCaptain'), st=$('capStatus'), lr=$('lockRow'), pin=$('capPin');
+    var b=$('btnCaptain'), st=$('capStatus'), lr=$('lockRow'), acc=$('capAccount');
     if(b)b.textContent=capOn?'Turn OFF Captain Mode':'Turn ON Captain Mode';
-    if(st)st.textContent=capOn?'ON — you are the IGL. Lock, kick & force-mute unlocked.':'Off — only the team captain (IGL) turns this on. Unlocks room lock, kick & force-mute.';
+    if(st)st.textContent=capOn?'ON — you are the IGL. Server ne join par aapka Google account verify kiya hai.':'Off — sirf captain ke Google account par server verify karke chalta hai. Teammates ke liye ye kuch nahi karega.';
     if(lr)lr.style.display=capOn?'block':'none';
-    if(pin)pin.style.display=capOn?'none':'block';
+    if(acc){var em=getGoogleEmail(); acc.textContent=em?('Google account: '+em):'Google se login nahi hai — pehle upar Google login karo.';}
     var sel=$('roleSelect'); if(sel){var want=capOn?'Captain / IGL':'Member'; if(sel.value!==want)sel.value=want;}
   }
   window.openSettings=function(){
@@ -1801,17 +1840,19 @@ function googleLogout(){
   };
   window.toggleCaptain=function(){
     if(capOn){
-      capOn=false; try{localStorage.removeItem('tar_captain_on');}catch(e){}
+      capOn=false; try{localStorage.setItem('tar_captain_on','0');}catch(e){}
       applyCapUI(); renderMembersSimple(true); toast2('Captain Mode OFF — you are a normal member now.','amber'); return;
     }
-    var pinEl=$('capPin'); var pin=pinEl?pinEl.value.trim():'';
-    if(!/^\d{4}$/.test(pin)){ toast2('Pehle 4-digit PIN daalo (setup/verify ke liye)','red'); if(pinEl)pinEl.focus(); return; }
-    var stored=''; try{stored=localStorage.getItem('tar_captain_pin')||'';}catch(e){}
-    if(stored && pinHash(pin)!==stored){ toast2('Galat PIN','red'); return; }
-    if(!stored){ try{localStorage.setItem('tar_captain_pin',pinHash(pin));}catch(e){} toast2('Captain PIN set ho gaya. Yaad rakhna!'); }
+    var em=getGoogleEmail();
+    if(!em){ toast2('Pehle Google se login karo — Captain Mode sirf captain ke Google account par server verify karke chalta hai.','red'); return; }
     capOn=true; try{localStorage.setItem('tar_captain_on','1');}catch(e){}
-    if(pinEl)pinEl.value='';
-    applyCapUI(); renderMembersSimple(true); toast2('👑 Captain Mode ON — you are the IGL');
+    applyCapUI(); renderMembersSimple(true);
+    toast2('👑 Captain Mode ON — Join karte hi server aapka Google account verify karega');
+  };
+  window.__tarSetCaptain=function(on){
+    capOn=!!on;
+    try{localStorage.setItem('tar_captain_on',capOn?'1':'0');}catch(e){}
+    applyCapUI(); try{renderMembersSimple(true);}catch(e){}
   };
   var gs=$('gateSimple');
   if(gs)gs.addEventListener('input',function(){
@@ -1908,6 +1949,90 @@ function googleLogout(){
   },1600);
   applyCapUI();
   setTimeout(function(){renderMembersSimple(true);},900);
+})();
+</script>
+
+<script>
+/* TAR 1.4 layer: notification-shade controls sync, instant clip save, chat wipe/cap, cache care */
+(function(){
+  function $(id){return document.getElementById(id);}
+  function toast2(m,c){if(window.toast)toast(m,c||'green');}
+  /* ---- notification service sync (mute/deafen/share in Android shade) ---- */
+  var notifStarted=false,lastState='';
+  setInterval(function(){
+    try{
+      var joined=(typeof S!=='undefined'&&S&&S.joined);
+      var room=(typeof S!=='undefined'&&S&&S.room)||'';
+      var hasB=window.TarNotif&&TarNotif.start;
+      if(joined&&hasB&&!notifStarted){TarNotif.start(room||'ALLROUNDERS');notifStarted=true;}
+      if(!joined&&notifStarted){try{TarNotif.stop();}catch(e){}notifStarted=false;lastState='';}
+      if(joined&&hasB&&notifStarted){
+        var sig=room+'|'+(S.muted?'1':'0')+(S.deafened?'1':'0')+(S.sharing?'1':'0');
+        if(sig!==lastState){lastState=sig;try{TarNotif.update(!!S.muted,!!S.deafened,!!S.sharing);}catch(e){}}
+      }
+    }catch(e){}
+  },1500);
+  /* ---- chat wipe when session ends + DOM cap (RAM) ---- */
+  var wasJoined=false;
+  setInterval(function(){
+    try{
+      var joined=(typeof S!=='undefined'&&S&&S.joined);
+      if(wasJoined&&!joined){var cm=$('chatMessages'); if(cm)cm.innerHTML='';}
+      wasJoined=joined;
+      var box=$('chatMessages');
+      if(box){var guard=0; while(box.children.length>160&&guard++<200){var c=box.children[1]||box.firstElementChild; if(!c)break; box.removeChild(c);}}
+    }catch(e){}
+  },2000);
+  /* ---- recordings: instant download to device, else they vanish with session ---- */
+  window.onTarSaved=function(name){if(name)toast2('⬇ Recording save ho gayi (Downloads/TAR-Clips): '+name);};
+  var clipsBox=$('clipsList');
+  if(clipsBox&&window.MutationObserver)new MutationObserver(function(muts){
+    muts.forEach(function(m){m.addedNodes.forEach(function(n){
+      if(n.nodeType!==1||!n.classList||!n.classList.contains('clip-item')||n.dataset.tarSaved)return;
+      n.dataset.tarSaved='1';
+      var a=n.querySelector('a[download]');
+      var src=a?a.getAttribute('href'):'';
+      if(!src){var au=n.querySelector('audio'); src=au?au.getAttribute('src'):'';}
+      if(!src||src.indexOf('blob:')!==0)return;
+      var fname=(a&&a.getAttribute('download'))||('all-rounders-clip-'+Date.now()+'.webm');
+      fetch(src).then(function(r){return r.arrayBuffer();}).then(function(buf){
+        if(window.TarNotif&&TarNotif.saveFile){
+          var bytes=new Uint8Array(buf),bin='',CH=0x8000;
+          for(var i=0;i<bytes.length;i+=CH){bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));}
+          try{TarNotif.saveFile(fname,btoa(bin));}catch(e){}
+        }
+      }).catch(function(){});
+    });});
+  }).observe(clipsBox,{childList:true});
+  /* ---- cache size + clear + 30-day reminder ---- */
+  function fmtMB(b){return ((+b||0)/1048576).toFixed(1)+' MB';}
+  window.onCacheInfo=function(bytes){var el=$('cacheSizeTxt'); if(el)el.textContent=fmtMB(bytes);};
+  window.onCacheCleared=function(bytes){var el=$('cacheSizeTxt'); if(el)el.textContent=fmtMB(bytes); toast2('🧹 Cache clear ho gaya — login/settings safe hain');};
+  window.clearAppCache=function(){
+    try{localStorage.setItem('tar_last_clean',String(Date.now()));}catch(e){}
+    if(window.TarNotif&&TarNotif.clearCache){TarNotif.clearCache();}
+    else toast2('Web version: browser cache site settings se clear karo','amber');
+  };
+  function refreshCacheTxt(){
+    var el=$('cacheSizeTxt'); if(!el)return;
+    if(window.TarNotif&&TarNotif.cacheSize){try{TarNotif.cacheSize();return;}catch(e){}}
+    if(navigator.storage&&navigator.storage.estimate){navigator.storage.estimate().then(function(e){el.textContent=fmtMB(e.usage||0)+' (web storage)';}).catch(function(){});}
+  }
+  var _openPrev=window.openSettings;
+  window.openSettings=function(){if(_openPrev)_openPrev(); refreshCacheTxt();};
+  try{
+    var last=+(localStorage.getItem('tar_last_clean')||'0');
+    var now=Date.now();
+    if(!last){localStorage.setItem('tar_last_clean',String(now));}
+    else if(now-last>30*24*3600*1000){
+      var bar=document.createElement('div');
+      bar.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:86px;z-index:150;width:min(94vw,460px);background:var(--panel2);border:1px solid var(--gold);border-radius:16px;padding:13px 15px;box-shadow:0 18px 50px rgba(0,0,0,.6)';
+      bar.innerHTML='<b style="font-size:13.5px">🧹 Cache clear karne ka time ho gaya</b><p style="color:var(--muted);font-size:12px;line-height:1.5;margin-top:4px">30 din ho gaye — app cache bada ho sakta hai. Login/settings safe rahenge, sirf temporary files saaf hongi.</p><div style="display:flex;gap:8px;margin-top:10px"><button id="ccNow" class="btn-join" style="flex:1;padding:10px">Clear now</button><button id="ccLater" class="btn-ghost" style="flex:1">Later</button></div>';
+      document.body.appendChild(bar);
+      bar.querySelector('#ccNow').onclick=function(){window.clearAppCache(); bar.remove();};
+      bar.querySelector('#ccLater').onclick=function(){try{localStorage.setItem('tar_last_clean',String(Date.now()));}catch(e){} bar.remove(); toast2('Yaad dila denge 30 din baad','amber');};
+    }
+  }catch(e){}
 })();
 </script>
 </body>

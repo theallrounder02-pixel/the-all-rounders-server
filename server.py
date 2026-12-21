@@ -167,6 +167,8 @@ class H(BaseHTTPRequestHandler):
                 if not gone:
                     room["peers"][pid]["seen"] = time.time()
                 events = [e for e in room["events"] if e["seq"] > since]
+                if not room["peers"]:
+                    rooms.pop(code, None)
                 return self.send_json({"events": events, "peers": peer_list(room),
                                         "meta": room["meta"], "gone": gone,
                                         "seq": room["seq"]})
@@ -200,6 +202,19 @@ class H(BaseHTTPRequestHandler):
         if path == "/api/join":
             name = str(body.get("name") or "Player").strip()[:32] or "Player"
             role = str(body.get("role") or "Player").strip()[:32]
+            captain_rejected = ""
+            if role == "Captain / IGL":
+                captain_email = os.environ.get("CAPTAIN_EMAIL", "").strip().lower()
+                ok_cap = False
+                if captain_email:
+                    try:
+                        _info = google_verify(str(body.get("idToken") or ""))
+                        ok_cap = (str(_info.get("email") or "").strip().lower() == captain_email)
+                    except Exception:
+                        ok_cap = False
+                if not ok_cap:
+                    role = "Member"
+                    captain_rejected = "not_configured" if not captain_email else "not_captain"
             with lock:
                 room = get_room(code)
                 prune(room)
@@ -210,7 +225,8 @@ class H(BaseHTTPRequestHandler):
                 room["peers"][pid] = {"id": pid, "name": name, "role": role, "seen": time.time()}
                 emit(room, {"type": "peer-joined", "peer": {"id": pid, "name": name, "role": role}})
                 return self.send_json({"id": pid, "room": code, "peers": peer_list(room),
-                                        "meta": room["meta"], "seq": room["seq"]})
+                                        "meta": room["meta"], "seq": room["seq"],
+                                        "captainRejected": captain_rejected})
 
         if path == "/api/signal":
             frm, to = body.get("from"), body.get("to")
@@ -287,7 +303,9 @@ class H(BaseHTTPRequestHandler):
                 prof["picture"] = info.get("picture", prof.get("picture", ""))
                 profiles[sub] = prof
                 save_profiles(profiles)
-            return self.send_json({"ok": True, "profile": prof})
+            _cap_env = os.environ.get("CAPTAIN_EMAIL", "").strip().lower()
+            is_cap = bool(_cap_env) and str(info.get("email", "")).strip().lower() == _cap_env
+            return self.send_json({"ok": True, "profile": prof, "isCaptain": is_cap})
 
         if path == "/api/leave":
             pid = body.get("id")
@@ -296,6 +314,8 @@ class H(BaseHTTPRequestHandler):
                 p = room["peers"].pop(pid, None)
                 if p:
                     emit(room, {"type": "peer-left", "id": pid, "name": p["name"]})
+                if not room["peers"]:
+                    rooms.pop(code, None)
             return self.send_json({"ok": True})
 
         return self.send_json({"error": "unknown endpoint"}, 404)

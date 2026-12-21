@@ -28,7 +28,7 @@ Endpoints (JSON):
   POST /api/control   {room, from, action, value}   (privileged roles only)
   POST /api/leave     {room, id}
 """
-import json, os, time, threading
+import json, os, time, threading, urllib.request, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
@@ -73,6 +73,37 @@ def peer_list(room):
 
 def clean_room(code):
     return "".join(ch for ch in (code or "ALLROUNDERS").upper() if ch.isalnum() or ch in "-_")[:24] or "ALLROUNDERS"
+
+# ---- Google login profiles (set GOOGLE_CLIENT_ID env on Render) ----
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "288879355287-mcggge1g9h5mlk1v3hneujc6i43pd7uj.apps.googleusercontent.com")  # baked fallback; env var can override
+PROFILES_FILE = ROOT / "profiles.json"
+ALLOWED_ROLES = {"Captain / IGL", "Rusher", "Sniper", "Support", "Coach", "Spectator"}
+
+def load_profiles():
+    try:
+        data = json.loads(PROFILES_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+def save_profiles(data):
+    try:
+        PROFILES_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+
+def google_verify(id_token):
+    """Verify a Google ID token with Google's tokeninfo endpoint."""
+    if not id_token:
+        raise ValueError("missing token")
+    url = "https://oauth2.googleapis.com/tokeninfo?id_token=" + urllib.parse.quote(id_token)
+    with urllib.request.urlopen(url, timeout=12) as r:
+        info = json.loads(r.read().decode("utf-8"))
+    if "email" not in info or "sub" not in info:
+        raise ValueError("invalid token")
+    if GOOGLE_CLIENT_ID and info.get("aud") != GOOGLE_CLIENT_ID:
+        raise ValueError("audience mismatch")
+    return info
 
 # ---------------------------------------------------------------- handler
 class H(BaseHTTPRequestHandler):
@@ -219,6 +250,30 @@ class H(BaseHTTPRequestHandler):
                     room["meta"][action] = value
                 emit(room, {"type": "control", "action": action, "value": value, "by": p["name"]})
             return self.send_json({"ok": True, "meta": room["meta"]})
+
+        if path == "/api/google-login":
+            id_token = body.get("idToken") or ""
+            want_role = str(body.get("role") or "Support")
+            try:
+                info = google_verify(id_token)
+            except Exception as e:
+                return self.send_json({"error": "Google login verify failed: " + str(e)}, 401)
+            sub = info["sub"]
+            with lock:
+                profiles = load_profiles()
+                prof = profiles.get(sub)
+                if not prof:
+                    prof = {"sub": sub, "email": info.get("email", ""),
+                            "name": info.get("name", "Player"),
+                            "picture": info.get("picture", ""),
+                            "role": want_role if want_role in ALLOWED_ROLES else "Support"}
+                # Google is authoritative for name/photo; role stays as saved
+                prof["email"] = info.get("email", prof.get("email", ""))
+                prof["name"] = info.get("name", prof.get("name", "Player"))
+                prof["picture"] = info.get("picture", prof.get("picture", ""))
+                profiles[sub] = prof
+                save_profiles(profiles)
+            return self.send_json({"ok": True, "profile": prof})
 
         if path == "/api/leave":
             pid = body.get("id")

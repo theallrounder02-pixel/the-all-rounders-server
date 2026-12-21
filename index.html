@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#0b0d12">
 <title>THE ALL ROUNDERS — Free Fire Team Voice | Real Multiplayer VC</title>
 <link rel="manifest" href="manifest.webmanifest">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 :root{
   --bg:#0b0d12; --panel:#11141d; --panel2:#161b28; --panel3:#1d2334; --line:#252c40; --line2:#333d59;
@@ -124,6 +125,10 @@ select.f-in{appearance:none}
 .profile-card span{font-size:10px;font-weight:800;color:var(--gold);letter-spacing:.4px}
 .profile-card .tick{display:none;color:var(--gold);font-size:11px;font-weight:900}
 .profile-card.selected .tick{display:block}
+.google-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:13px}
+#googleBtnWrap{min-height:40px}
+.google-status{font-size:12px;color:var(--muted);line-height:1.5;flex:1;min-width:200px}
+.google-status b{color:#fff}
 .connected-bar{margin:12px 16px 0;display:none;align-items:center;gap:10px;flex-wrap:wrap;background:#0f1d18;border:1px solid #14532d;border-radius:13px;padding:10px 13px;font-size:12.5px;font-weight:700}
 .connected-bar.show{display:flex}
 .connected-bar .code{font-family:ui-monospace,Menlo,monospace;background:#052e1d;color:#7ef0bb;padding:4px 9px;border-radius:8px;font-weight:900}
@@ -397,13 +402,19 @@ select.sel{width:100%;background:#15182b;border:1px solid var(--line2);border-ra
           <button class="btn-join" id="btnJoinMain" onclick="joinFromBanner(false)">🎙 Join with Mic</button>
           <button class="btn-ghost" onclick="joinFromBanner(true)">👁 Listen only</button>
         </div>
+        <div class="google-row">
+          <div id="googleBtnWrap"><button class="btn-ghost" onclick="initGoogle(true)">🔐 Google se Login</button></div>
+          <div class="google-status" id="googleStatus">Guest mode — fixed profile tap karo, ya Google se login karke name/photo auto-set karo.</div>
+          <button class="btn-ghost" id="btnGoogleLogout" style="display:none;padding:8px 12px" onclick="googleLogout()">Logout</button>
+        </div>
+        <input class="f-in" id="googleClientIdInput" style="margin-top:9px" placeholder="⚙️ Captain setup (ek baar): Google Client ID yahan paste karo — .apps.googleusercontent.com se khatam hota hai">
         <div style="margin-top:14px">
           <label class="lbl">👥 Squad Profiles — apna profile tap karo, name/role auto-set! 🔥</label>
           <div class="profile-grid" id="profileGrid"></div>
           <p class="jb-note" style="margin-top:7px">Default names diye gaye hain — pehli baar apna <b>profile tap karke name badlo</b> aur Join karo, profile <b>hamesha ke liye fix</b> ho jayega. Agli baar sirf profile tap → Join! ⚡</p>
         </div>
         <div class="jb-row2">
-          <div class="invite-box" title="APK mode: apka squad server URL yahan ek baar daalo — app yaad rakhega. Browser me isko khaali chhodo."><input id="serverUrl" placeholder="🌐 Squad server URL (APK/hosted) — e.g. https://your-squad-link.trycloudflare.com"></div>
+          <div class="invite-box" title="APK mode: apka squad server URL yahan ek baar daalo — app yaad rakhega. Browser me isko khaali chhodo."><input id="serverUrl" placeholder="🌐 Squad server URL (APK/hosted) — e.g. https://the-all-rounders-server.onrender.com"></div>
           <div class="invite-box"><input id="inviteLink" readonly value="Invite link appears here after joining"><button class="btn-ghost" onclick="copyInvite()">Copy Link</button></div>
           <button class="btn-ghost" id="btnBots" onclick="toggleBots()" title="Local practice teammates on this device only">🤖 Practice bots: OFF</button>
         </div>
@@ -586,9 +597,9 @@ let pollTimer=null, pollInFlight=false, pollFails=0;
 function isApk(){try{return /TAR-App/.test(navigator.userAgent)||(location.hostname==='127.0.0.1'&&location.port==='8765')}catch(e){return false}}
 function apiBase(){
   let v=null; try{v=localStorage.getItem('tar_server_url')}catch(e){}
-  if(v&&(String(v).includes('e2b.app')||String(v).includes('trycloudflare.com'))) return 'https://should-reprints-tuner-concern.trycloudflare.com'; // auto-migrate any stale temporary link // migrate old broken preview link
+  if(v&&(String(v).includes('e2b.app')||String(v).includes('trycloudflare.com'))) return 'https://the-all-rounders-server.onrender.com'; // auto-migrate any stale temporary link // migrate old broken preview link
   if(v){v=String(v).replace(/\/+$/,''); if(/^https?:\/\//i.test(v)) return v;}
-  if(isApk()) return 'https://should-reprints-tuner-concern.trycloudflare.com';
+  if(isApk()) return 'https://the-all-rounders-server.onrender.com';
   return '';
 }
 function saveServerUrlFromInput(){
@@ -1479,7 +1490,7 @@ function selectProfile(id){
   const p=getProfiles().find(x=>x.id===id); if(!p)return;
   selectedProfileId=id; store.set('tar_my_profile',id);
   $('playerName').value=p.name; $('roleSelect').value=p.role;
-  $('selfAvatar').firstChild.textContent=initials(p.name);
+  setSelfAvatar(p.name,null);
   $('upName').textContent=p.name;
   renderProfiles();
 }
@@ -1488,6 +1499,129 @@ function saveProfileFromJoin(name,role){
   const all=store.get('tar_squad_profiles')||{};
   all[selectedProfileId]={name,role};
   store.set('tar_squad_profiles',all);
+}
+
+/* ================= GOOGLE LOGIN ================= */
+const GOOGLE_CLIENT_ID_BAKED='288879355287-mcggge1g9h5mlk1v3hneujc6i43pd7uj.apps.googleusercontent.com'; // captain Client ID bhejega to yahan bake hoga
+let googleSession=store.get('tar_google')||null;
+let gisInited=false;
+function getGoogleClientId(){
+  let v=GOOGLE_CLIENT_ID_BAKED;
+  try{ v=localStorage.getItem('tar_google_client_id')||v; }catch(e){}
+  return (v||'').trim();
+}
+function setSelfAvatar(name,picture){
+  const el=$('selfAvatar'); if(!el)return;
+  const pic=(picture||'').replace(/"/g,'');
+  el.innerHTML=(pic?`<img src="${pic}" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover">`:escapeHtml(initials(name||'You')))+'<span class="online-dot"></span>';
+}
+function updateGoogleStatus(){
+  const st=$('googleStatus'), lb=$('btnGoogleLogout');
+  if(googleSession){
+    if(st)st.innerHTML='✅ <b>'+escapeHtml(googleSession.name||'Player')+'</b> ('+escapeHtml(googleSession.email||'')+') — naam/photo/role auto-set rahega har device par.';
+    if(lb)lb.style.display='';
+  }else{
+    if(st)st.innerHTML='Guest mode — fixed profile tap karo, ya Google se login karke name/photo auto-set karo.';
+    if(lb)lb.style.display='none';
+  }
+}
+function googleSetupHint(){
+  toast('⚙️ Captain setup: Google Cloud Console me free <b>Web Client ID</b> banao (steps chat me diye hain), phir neeche wale box me Client ID paste karke dobara is button ko dabao.','amber');
+  const inp=$('googleClientIdInput'); if(inp){inp.focus(); inp.scrollIntoView({behavior:'smooth',block:'center'});}
+}
+function decodeJwt(t){
+  try{
+    const p=t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+    return JSON.parse(decodeURIComponent(escape(atob(p))));
+  }catch(e){return {}}
+}
+async function handleGoogleCredential(resp){
+  const info=decodeJwt(resp.credential||'');
+  if(!info.email){ toast('Google login se details nahi mili — dobara try karo.','red'); return; }
+  googleSession={email:info.email,name:info.name||'Player',picture:info.picture||'',sub:info.sub||''};
+  store.set('tar_google',googleSession);
+  if(info.name)$('playerName').value=info.name;
+  setSelfAvatar(googleSession.name,googleSession.picture);
+  const savedRoles=store.get('tar_roles_by_email')||{};
+  if(savedRoles[info.email])$('roleSelect').value=savedRoles[info.email];
+  updateGoogleStatus(); renderProfiles();
+  try{
+    const r=await api('/api/google-login',{idToken:resp.credential,role:$('roleSelect').value});
+    if(r.profile){
+      if(r.profile.name)$('playerName').value=r.profile.name;
+      if(r.profile.role)$('roleSelect').value=r.profile.role;
+      googleSession={email:r.profile.email,name:r.profile.name,picture:r.profile.picture||'',sub:r.profile.sub||''};
+      store.set('tar_google',googleSession);
+      setSelfAvatar(googleSession.name,googleSession.picture);
+      const all=store.get('tar_roles_by_email')||{}; all[googleSession.email]=$('roleSelect').value; store.set('tar_roles_by_email',all);
+      updateGoogleStatus(); renderProfiles(); $('upName').textContent=googleSession.name;
+      toast('✅ Google login ho gaya, <b>'+escapeHtml(googleSession.name)+'</b>! Ab har device par naam/role auto-set hoga. 🎉','green');
+    }
+  }catch(e){
+    const all=store.get('tar_roles_by_email')||{}; all[info.email]=$('roleSelect').value; store.set('tar_roles_by_email',all);
+    updateGoogleStatus();
+    toast('⚠️ Google naam mil gaya, par server profile sync fail ('+escapeHtml(e.message)+'). Naam is device me save hai — server par GOOGLE_CLIENT_ID set karke redeploy karo.','amber');
+  }
+}
+function tarNativeGoogleLogin(){
+  try{
+    if(window.TarGoogleLogin){
+      try{ window.TarGoogleLogin.setServerClientId(getGoogleClientId()); }catch(e){}
+      window.TarGoogleLogin.startGoogleLogin();
+    }else{
+      toast('📱 Is APK build me native Google login nahi mila — fixed profile se join karo, ya Chrome me web link se login karo.','amber');
+    }
+  }catch(e){ toast('Google login start nahi hua: '+e.message,'red'); }
+}
+window.onGoogleLoginError=function(msg){
+  toast('❌ Google login fail ('+escapeHtml(String(msg||'unknown'))+').<br>Check: Google Cloud me <b>Android client</b> (package gg.allrounders.voice + APK SHA-1) bana hai na?','red');
+};
+function initGoogle(force){
+  const wrap=$('googleBtnWrap'); if(!wrap)return;
+  const inp=$('googleClientIdInput');
+  if(inp&&!inp.dataset.bound){
+    inp.dataset.bound='1';
+    inp.value=getGoogleClientId();
+    inp.addEventListener('change',()=>{
+      const v=inp.value.trim();
+      try{ if(v)localStorage.setItem('tar_google_client_id',v); else localStorage.removeItem('tar_google_client_id'); }catch(e){}
+      gisInited=false; initGoogle(true);
+      toast(v?'✅ Client ID save ho gaya — Google button refresh ho gaya hai.':'Client ID hata diya gaya.','green');
+    });
+  }
+  if(isApk()){
+    wrap.innerHTML='<button class="btn-ghost" onclick="tarNativeGoogleLogin()">🔐 Google se Login</button>';
+    const st=$('googleStatus'); if(st&&!googleSession)st.innerHTML='📱 Google dabao — phone ki apni Google account sheet khulegi (browser nahi).';
+    return;
+  }
+  const cid=getGoogleClientId();
+  if(!cid){
+    wrap.innerHTML='<button class="btn-ghost" onclick="googleSetupHint()">🔐 Google se Login</button>';
+    return;
+  }
+  if(!(window.google&&google.accounts&&google.accounts.id)){
+    setTimeout(()=>initGoogle(force),600); return;
+  }
+  if(gisInited)return; gisInited=true;
+  google.accounts.id.initialize({client_id:cid,callback:handleGoogleCredential,auto_select:false});
+  google.accounts.id.renderButton(wrap,{theme:'outline',size:'large',text:'signin_with',shape:'pill',width:280});
+}
+function restoreGoogleSession(){
+  if(!googleSession)return;
+  const g=googleSession;
+  if(g.name&&!$('playerName').value)$('playerName').value=g.name;
+  else if(g.name)$('playerName').value=g.name;
+  const savedRoles=store.get('tar_roles_by_email')||{};
+  if(g.email&&savedRoles[g.email])$('roleSelect').value=savedRoles[g.email];
+  setSelfAvatar(g.name||'You',g.picture||null);
+  updateGoogleStatus();
+}
+function googleLogout(){
+  googleSession=null;
+  try{localStorage.removeItem('tar_google')}catch(e){}
+  try{ if(window.google&&google.accounts&&google.accounts.id)google.accounts.id.disableAutoSelect(); }catch(e){}
+  updateGoogleStatus();
+  toast('👋 Google logout ho gaya. Naam/role device me last-used safe hai — dobara login par wahi milega.','amber');
 }
 
 /* ================= INIT ================= */
@@ -1506,6 +1640,8 @@ function saveProfileFromJoin(name,role){
   $('playerName').value=$('playerName').value||'';
   loadTurn();
   renderProfiles();
+  restoreGoogleSession();
+  initGoogle(false);
   try{ const sv=localStorage.getItem('tar_server_url'); if(sv&&!String(sv).includes('e2b.app')&&!String(sv).includes('trycloudflare.com')&&$('serverUrl'))$('serverUrl').value=sv; else if(isApk()&&$('serverUrl'))$('serverUrl').value=apiBase(); }catch(e){}
   if(isApk()){ const h=$('serverHint'); if(h)h.innerHTML='📱 <b>APK Mode:</b> Squad server URL ek baar set karo (upar wala box) — app yaad rakhega. Default public squad server is build me pehle se set hai — bas room ALLROUNDERS join karo! Permanent use ke liye server.py ko kahin host karke uska URL upar daal do (README). Phir room code <b>ALLROUNDERS</b> se squad ke saath connect ho jao! 🔥'; }
   sysMsg('general','🔥 Welcome to THE ALL ROUNDERS HQ! Join a room above and share the invite with your FF squad.');

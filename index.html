@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#0b0d12">
+<meta name="theme-color" content="#08070f">
 <title>THE ALL ROUNDERS — Free Fire Team Voice | Real Multiplayer VC</title>
 <link rel="manifest" href="manifest.webmanifest">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -302,6 +302,64 @@ select.sel{width:100%;background:#15182b;border:1px solid var(--line2);border-ra
   .tab{padding:7px 9px;font-size:12px}
   .profile-grid{grid-template-columns:repeat(3,1fr)}
 }
+
+/* ===== TAR 1.2 REDESIGN (ember/cyber/toxic/royal accents) ===== */
+:root{--bg:#08070f;--panel:#0e0c1c;--panel2:#151127;--panel3:#1e1838;--line:#2a2347;--line2:#3d3468;--text:#f4f2ff;--muted:#a49bc9;--faint:#6f6795;--fire:#ff7a18;--fire2:#ff3d77;--gold:#ffb03a;--acc1:#ff7a18;--acc2:#ff3d77;--accSoft:rgba(255,106,110,.16);--radius:18px;--shadow:0 18px 50px rgba(0,0,0,.6)}
+html[data-accent="cyber"]{--bg:#04070f;--panel:#0a101f;--panel2:#0e1730;--panel3:#16233f;--line:#1d2c4a;--line2:#2c4468;--fire:#00d9ff;--fire2:#7c3aed;--gold:#67e8f9;--acc1:#00d9ff;--acc2:#7c3aed;--accSoft:rgba(0,217,255,.15)}
+html[data-accent="toxic"]{--bg:#050b06;--panel:#0c140d;--panel2:#111c12;--panel3:#1a2a1c;--line:#243826;--line2:#355234;--fire:#a3e635;--fire2:#10b981;--gold:#d9f99d;--acc1:#a3e635;--acc2:#10b981;--accSoft:rgba(163,230,53,.14)}
+html[data-accent="royal"]{--bg:#0a0618;--panel:#120b26;--panel2:#1a1136;--panel3:#25184a;--line:#33245e;--line2:#4a3583;--fire:#8b5cf6;--fire2:#e879f9;--gold:#f0abfc;--acc1:#8b5cf6;--acc2:#e879f9;--accSoft:rgba(139,92,246,.17)}
+body{background:var(--bg)}
+main{background:radial-gradient(900px 480px at 78% -10%,var(--accSoft),transparent 55%),radial-gradient(700px 420px at -10% 105%,var(--accSoft),transparent 55%),var(--bg)}
+.rail{background:var(--panel)}
+.rail-logo{background:linear-gradient(135deg,var(--acc1),var(--acc2));border-radius:15px;box-shadow:0 10px 28px var(--accSoft)}
+.rail-logo svg,.team-badge svg{width:26px;height:26px;display:block}
+.srv.active{background:linear-gradient(135deg,var(--acc1),var(--acc2))}
+.team-badge{background:linear-gradient(135deg,var(--acc1),var(--acc2))}
+.side{background:var(--panel)}
+.match-card{background:linear-gradient(155deg,var(--accSoft),var(--panel2) 62%);border:1px solid var(--line2)}
+.chan.active{background:linear-gradient(90deg,var(--accSoft),transparent)}
+.tab.active,.ctrl button.on,.send-btn,.btn-join,.sw.on{background:linear-gradient(135deg,var(--acc1),var(--acc2))}
+.join-banner{background:linear-gradient(150deg,var(--accSoft),var(--panel2) 64%);border:1px solid var(--line2)}
+.join-banner h2 span{background:linear-gradient(90deg,var(--acc1),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tile.speaking{border-color:var(--acc1);box-shadow:0 0 0 3px var(--accSoft),0 0 30px var(--accSoft)}
+.member.speaking .mspk{background:var(--acc1);box-shadow:0 0 10px var(--acc1)}
+.chip.on{border-color:var(--acc2);background:var(--accSoft);color:#fff}
+input[type=range]{accent-color:var(--acc1)}
+.chat-inputbar input:focus{border-color:var(--acc1)}
+.accent-row{display:flex;align-items:center;gap:9px;margin-top:12px;padding-top:11px;border-top:1px dashed var(--line)}
+.adot{width:23px;height:23px;border-radius:50%;border:2px solid rgba(255,255,255,.18);transition:.15s;flex:none}
+.adot:hover{transform:scale(1.12)}
+.adot.on{border-color:#fff;transform:scale(1.18);box-shadow:0 4px 14px rgba(0,0,0,.5)}
+body.focus #app{grid-template-columns:1fr!important}
+body.focus .rail,body.focus .side,body.focus #right{display:none!important}
+
+/* ===== TAR 1.3 SIMPLE GOLD (logo-matched) ===== */
+:root{--bg:#0a0a0c;--panel:#121214;--panel2:#17171b;--panel3:#1f1f24;--line:#26262c;--line2:#3a3a42;--text:#f3efe4;--muted:#a39e93;--faint:#6d685f;--fire:#e8b33a;--fire2:#b98424;--gold:#f0c35c;--acc1:#e8b33a;--acc2:#b98424;--accSoft:rgba(232,179,58,.15);--radius:16px}
+html[data-accent="cyber"],html[data-accent="toxic"],html[data-accent="royal"]{--bg:#0a0a0c;--panel:#121214;--panel2:#17171b;--panel3:#1f1f24;--line:#26262c;--line2:#3a3a42;--fire:#e8b33a;--fire2:#b98424;--gold:#f0c35c;--acc1:#e8b33a;--acc2:#b98424;--accSoft:rgba(232,179,58,.15)}
+.rail,#right,#view-engine,.tabs,.match-card,.mic-strip,.accent-row,#googleClientIdInput,#btnBots,.jb-row2 .invite-box:first-child,.profile-card span,.icon-btns,#focusBtn,#rightBtn,#latencyPill,.pill.nc{display:none!important}
+#app{grid-template-columns:292px minmax(0,1fr)}
+@media(max-width:1180px){#app{grid-template-columns:292px minmax(0,1fr)}}
+@media(max-width:760px){#app{grid-template-columns:1fr}}
+main{overflow-y:auto}
+.view{overflow:visible;flex:none}
+#view-stage{display:block!important;flex:none}
+#view-chat{display:block!important;flex:none}
+.chat-scroll{flex:none;height:300px;max-height:300px}
+.team-badge{background:none;clip-path:none;width:46px;height:46px}
+.team-badge img{width:46px;height:46px;border-radius:12px;object-fit:cover;display:block}
+.tts-row{display:flex;gap:7px;padding:10px 14px 0;flex-wrap:wrap}
+.tts-row .mini-btn.on{border-color:var(--acc1);color:var(--gold)}
+.cap-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px;margin-top:12px}
+.cap-box .sub{color:var(--muted);font-size:12px;line-height:1.55;margin-top:4px}
+.mp-row{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:11px}
+.mp-row:hover{background:rgba(255,255,255,.04)}
+.mp-av{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--acc1),var(--acc2));color:#141310;font-weight:900;font-size:11px;display:grid;place-items:center;flex:none}
+.mp-name{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-tag{font-size:9px;font-weight:900;padding:3px 7px;border-radius:99px;background:#3a2c08;color:var(--gold);border:1px solid #6b5210;flex:none}
+.mp-dot{width:8px;height:8px;border-radius:50%;background:#3f3f46;margin-left:auto;flex:none}
+.mp-empty{color:var(--faint);font-size:12px;padding:6px 8px}
+.cap-only{display:none!important}
+body.captain .cap-only{display:inline-flex!important;gap:6px;margin-left:auto}
 </style>
 </head>
 <body>
@@ -309,7 +367,7 @@ select.sel{width:100%;background:#15182b;border:1px solid var(--line2);border-ra
 <div id="app">
 
   <nav class="rail">
-    <div class="rail-logo" title="THE ALL ROUNDERS">TAR</div>
+    <div class="rail-logo" title="THE ALL ROUNDERS"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M27 3 9 27h11l-4 18L39 21H28L27 3z" fill="#fff"/></svg></div>
     <div class="rail-sep"></div>
     <button class="srv active" title="THE ALL ROUNDERS" onclick="switchServer(this)">TAR</button>
     <button class="srv" title="Team Rival (scrim)">TR</button>
@@ -321,12 +379,18 @@ select.sel{width:100%;background:#15182b;border:1px solid var(--line2);border-ra
   <aside class="side" id="side">
     <div class="side-head">
       <div class="team-row">
-        <div class="team-badge">TAR</div>
+        <div class="team-badge"><img src="logo.png" alt="THE ALL ROUNDERS"></div>
         <div>
           <div class="team-name">THE ALL ROUNDERS</div>
           <div class="team-sub">FREE FIRE • INDIA 🇮🇳</div>
         </div>
-        <button class="ibtn" style="margin-left:auto" title="Sound settings" onclick="showView('engine')">⚙</button>
+        <button class="ibtn" style="margin-left:auto" title="Settings" onclick="openSettings()">⚙</button>
+      </div>
+      <div class="accent-row"><span class="lbl">Theme</span>
+        <button class="adot on" data-accent-set="ember" title="Ember Sunset" onclick="setAccent('ember')" style="background:linear-gradient(135deg,#ff7a18,#ff3d77)"></button>
+        <button class="adot" data-accent-set="cyber" title="Cyber" onclick="setAccent('cyber')" style="background:linear-gradient(135deg,#00d9ff,#7c3aed)"></button>
+        <button class="adot" data-accent-set="toxic" title="Toxic" onclick="setAccent('toxic')" style="background:linear-gradient(135deg,#a3e635,#10b981)"></button>
+        <button class="adot" data-accent-set="royal" title="Royal" onclick="setAccent('royal')" style="background:linear-gradient(135deg,#8b5cf6,#e879f9)"></button>
       </div>
     </div>
     <div class="side-scroll">
@@ -350,6 +414,8 @@ select.sel{width:100%;background:#15182b;border:1px solid var(--line2);border-ra
 
       <div class="cat">Voice Rooms (Real)</div>
       <div id="voiceChannels"></div>
+      <div class="cat">In Voice</div>
+      <div id="memberSimple"><div class="mp-empty">Nobody here yet — tap Join</div></div>
 
       <div class="cat">Squad</div>
       <button class="chan" onclick="showView('engine');closeSide()"><span class="ic">⚡</span>Low-Lag &amp; AI Noise<span class="in-voice" id="sideLatency">— ms</span></button>
@@ -384,19 +450,20 @@ select.sel{width:100%;background:#15182b;border:1px solid var(--line2);border-ra
       <span class="pill nc hide-s">🔇 AI NC <span id="ncPillState">ON</span></span>
       <div class="top-right">
         <button class="pill" id="rightBtn" onclick="toggleRight()">🏆 Match</button>
+        <button class="pill" id="focusBtn" onclick="toggleFocus()">⛶ Focus</button>
       </div>
     </div>
 
     <!-- STAGE -->
     <section class="view show" id="view-stage">
-      <div class="join-banner" id="joinBanner">
+      <div class="join-banner" id="joinBanner"><img src="logo.png" alt="" style="width:54px;height:54px;border-radius:14px;object-fit:cover;float:left;margin:2px 13px 2px 0">
         <h2>🔥 Join <span>THE ALL ROUNDERS</span> voice room</h2>
         <p class="jb-sub">Real multiplayer voice — your squad joins from their own phones/PCs with the same room code or invite link. Set your name &amp; Free Fire role, tap join, allow mic. BOOYAH! 🏆</p>
         <div class="jb-grid">
           <div><label>Your name</label><input class="f-in" id="playerName" placeholder="e.g. Rohit" maxlength="24"></div>
-          <div><label>FF Role</label>
+          <div style="display:none"><label>FF Role</label>
             <select class="f-in" id="roleSelect">
-              <option>Captain / IGL</option><option>Rusher</option><option>Sniper</option><option>Support</option><option>Coach</option><option>Spectator</option>
+              <option>Captain / IGL</option><option>Rusher</option><option>Sniper</option><option>Support</option><option>Coach</option><option>Spectator</option><option>Member</option>
             </select></div>
           <div><label>Room code</label><input class="f-in" id="roomCode" value="ALLROUNDERS" maxlength="24" style="text-transform:uppercase;font-weight:900;letter-spacing:1px"></div>
           <button class="btn-join" id="btnJoinMain" onclick="joinFromBanner(false)">🎙 Join with Mic</button>
@@ -457,6 +524,11 @@ select.sel{width:100%;background:#15182b;border:1px solid var(--line2);border-ra
     <!-- CHAT -->
     <section class="view" id="view-chat">
       <div class="chat-scroll" id="chatMessages"></div>
+      <div class="tts-row">
+        <button class="mini-btn" id="btnReadLast" style="flex:none;padding:8px 12px">🔊 Read last</button>
+        <button class="mini-btn" id="btnStopRead" style="flex:none;padding:8px 12px">⏹ Stop</button>
+        <button class="mini-btn" id="btnAutoRead" style="flex:none;padding:8px 12px">Auto-read: OFF</button>
+      </div>
       <div class="chat-inputbar">
         <input id="chatInput" placeholder="Message your squad… try: rush factory, booyah push!" autocomplete="off">
         <button class="send-btn" onclick="sendChat()">Send ➤</button>
@@ -1648,6 +1720,194 @@ function googleLogout(){
   renderAll(); renderToggles(); bindSliders(); drawMeters(); updateLatencyUI();
   checkHealth(false);
   setInterval(()=>checkHealth(false),15000);
+})();
+</script>
+
+<script>
+/* TAR 1.2 additive UI: accent themes + focus mode */
+(function(){
+  function apply(a){
+    document.documentElement.setAttribute('data-accent',a);
+    try{localStorage.setItem('tar_accent',a);}catch(e){}
+    document.querySelectorAll('.adot').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-accent-set')===a);});
+  }
+  window.setAccent=apply;
+  window.toggleFocus=function(){
+    var on=document.body.classList.toggle('focus');
+    var b=document.getElementById('focusBtn');
+    if(b)b.textContent=on?'⛶ Exit focus':'⛶ Focus';
+  };
+  var saved='ember';
+  try{saved=localStorage.getItem('tar_accent')||'ember';}catch(e){}
+  apply(saved);
+})();
+</script>
+
+<div id="settingsSheet" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.74);z-index:200;align-items:flex-end;justify-content:center" onclick="if(event.target===this)closeSettings()">
+  <div style="background:var(--panel2);border:1px solid var(--line2);border-radius:20px 20px 0 0;width:100%;max-width:480px;padding:18px;max-height:84vh;overflow:auto">
+    <div style="display:flex;align-items:center"><b style="font-size:16px">Settings</b><button class="mini-btn" style="flex:none;margin-left:auto;padding:7px 12px" onclick="closeSettings()">Close</button></div>
+    <div class="cap-box">
+      <b>👑 Captain / IGL Mode</b>
+      <p class="sub" id="capStatus">Off — only the team captain (IGL) turns this on. Unlocks room lock, kick &amp; force-mute.</p>
+      <input class="f-in" id="capPin" type="password" inputmode="numeric" maxlength="4" placeholder="4-digit Captain PIN" style="margin-top:9px">
+      <button class="btn-join" id="btnCaptain" style="width:100%;margin-top:10px" onclick="toggleCaptain()">Turn ON Captain Mode</button>
+      <div id="lockRow" style="display:none;margin-top:10px"><button class="btn-ghost" style="width:100%" onclick="toggleControl('locked')"><span id="lockLblSimple">🔒 Lock room</span></button></div>
+    </div>
+    <div class="cap-box">
+      <b>🎙 Mic Noise Gate</b>
+      <p class="sub">Higher (less negative) = stricter noise cut. Applies live while talking.</p>
+      <input type="range" id="gateSimple" min="-70" max="-25" value="-50" style="margin-top:8px">
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted)"><span>-70 dB open</span><span id="gateSimpleVal">-50 dB</span><span>-25 dB strict</span></div>
+    </div>
+    <div class="cap-box">
+      <b>🌐 Team Server</b>
+      <p class="sub">Auto-filled with the live team server. Change only if the captain gives a new link.</p>
+      <input class="f-in" id="serverUrlSimple" placeholder="https://your-server.onrender.com" style="margin-top:8px">
+      <button class="btn-ghost" style="margin-top:8px" onclick="saveServerSimple()">Save server</button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+/* TAR 1.3 simple layer: captain mode, TTS read-aloud, member list, settings */
+(function(){
+  var capOn=false;
+  try{capOn=localStorage.getItem('tar_captain_on')==='1';}catch(e){}
+  function pinHash(p){var h=7;for(var i=0;i<p.length;i++){h=((h<<5)-h+p.charCodeAt(i)*31)|0;}return 'h'+h;}
+  function $(id){return document.getElementById(id);}
+  function toast2(msg,cls){ if(window.toast)toast(msg,cls||'green'); }
+  function applyCapUI(){
+    document.body.classList.toggle('captain',capOn);
+    var b=$('btnCaptain'), st=$('capStatus'), lr=$('lockRow'), pin=$('capPin');
+    if(b)b.textContent=capOn?'Turn OFF Captain Mode':'Turn ON Captain Mode';
+    if(st)st.textContent=capOn?'ON — you are the IGL. Lock, kick & force-mute unlocked.':'Off — only the team captain (IGL) turns this on. Unlocks room lock, kick & force-mute.';
+    if(lr)lr.style.display=capOn?'block':'none';
+    if(pin)pin.style.display=capOn?'none':'block';
+    var sel=$('roleSelect'); if(sel){var want=capOn?'Captain / IGL':'Member'; if(sel.value!==want)sel.value=want;}
+  }
+  window.openSettings=function(){
+    var s=$('settingsSheet'); if(s)s.style.display='flex';
+    var su=$('serverUrl'), ss=$('serverUrlSimple'); if(su&&ss)ss.value=su.value||'';
+    var g=$('gateRange'), gs=$('gateSimple');
+    if(g&&gs){gs.value=g.value; $('gateSimpleVal').textContent=g.value+' dB';}
+    applyCapUI();
+  };
+  window.closeSettings=function(){var s=$('settingsSheet'); if(s)s.style.display='none';};
+  window.saveServerSimple=function(){
+    var su=$('serverUrl'), ss=$('serverUrlSimple');
+    if(su&&ss){su.value=ss.value.trim(); try{localStorage.setItem('tar_server_url',su.value);}catch(e){} try{su.dispatchEvent(new Event('change',{bubbles:true}));}catch(e){}}
+    toast2('Server saved. Leave & re-join voice to apply.');
+  };
+  window.toggleCaptain=function(){
+    if(capOn){
+      capOn=false; try{localStorage.removeItem('tar_captain_on');}catch(e){}
+      applyCapUI(); renderMembersSimple(true); toast2('Captain Mode OFF — you are a normal member now.','amber'); return;
+    }
+    var pinEl=$('capPin'); var pin=pinEl?pinEl.value.trim():'';
+    if(!/^\d{4}$/.test(pin)){ toast2('Pehle 4-digit PIN daalo (setup/verify ke liye)','red'); if(pinEl)pinEl.focus(); return; }
+    var stored=''; try{stored=localStorage.getItem('tar_captain_pin')||'';}catch(e){}
+    if(stored && pinHash(pin)!==stored){ toast2('Galat PIN','red'); return; }
+    if(!stored){ try{localStorage.setItem('tar_captain_pin',pinHash(pin));}catch(e){} toast2('Captain PIN set ho gaya. Yaad rakhna!'); }
+    capOn=true; try{localStorage.setItem('tar_captain_on','1');}catch(e){}
+    if(pinEl)pinEl.value='';
+    applyCapUI(); renderMembersSimple(true); toast2('👑 Captain Mode ON — you are the IGL');
+  };
+  var gs=$('gateSimple');
+  if(gs)gs.addEventListener('input',function(){
+    var g=$('gateRange'); $('gateSimpleVal').textContent=gs.value+' dB';
+    if(g){g.value=gs.value; g.dispatchEvent(new Event('input',{bubbles:true}));}
+  });
+  function roomCodeVal(){var el=$('roomCode'); return el?(el.value||'ALLROUNDERS').toUpperCase():'ALLROUNDERS';}
+  /* ------- TTS read-aloud ------- */
+  var autoRead=false;
+  function speak(t){
+    if(!t)return;
+    if(window.TarTTS&&TarTTS.speak){try{TarTTS.speak(t);return;}catch(e){}}
+    try{ if(!window.speechSynthesis)return; speechSynthesis.cancel(); var u=new SpeechSynthesisUtterance(t); u.rate=1.03; u.lang='en-IN'; speechSynthesis.speak(u);}catch(e){}
+  }
+  function stopSpeak(){ if(window.TarTTS&&TarTTS.stop){try{TarTTS.stop();}catch(e){}} try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){} }
+  function msgText(n){
+    var p=n.querySelector('p'); var b=n.querySelector('.msg-head b');
+    if(!p)return''; return ((b?b.textContent+': ':'')+p.textContent).trim();
+  }
+  function lastMsgText(){
+    var box=$('chatMessages'); if(!box)return'';
+    var msgs=box.querySelectorAll('.msg');
+    for(var i=msgs.length-1;i>=0;i--){ if(msgs[i].classList.contains('sys'))continue; var t=msgText(msgs[i]); if(t)return t; }
+    return'';
+  }
+  var br=$('btnReadLast'); if(br)br.onclick=function(){var t=lastMsgText(); if(t)speak(t); else toast2('No chat message to read yet','amber');};
+  var bs=$('btnStopRead'); if(bs)bs.onclick=stopSpeak;
+  var ba=$('btnAutoRead');
+  if(ba)ba.onclick=function(){autoRead=!autoRead; ba.textContent='Auto-read: '+(autoRead?'ON':'OFF'); ba.classList.toggle('on',autoRead); if(autoRead){var t=lastMsgText(); if(t)speak(t);} else stopSpeak();};
+  var cm=$('chatMessages');
+  if(cm&&window.MutationObserver)new MutationObserver(function(muts){
+    if(!autoRead)return;
+    muts.forEach(function(m){m.addedNodes.forEach(function(n){
+      if(n.nodeType===1&&n.classList&&n.classList.contains('msg')&&!n.classList.contains('sys')){var t=msgText(n); if(t)speak(t);}
+    });});
+  }).observe(cm,{childList:true});
+  /* ------- simple member list ------- */
+  function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  var lastSig='';
+  window.renderMembersSimple=function(force){
+    var box=$('memberSimple'); if(!box)return;
+    var peers=[]; try{peers=(typeof S!=='undefined'&&S&&S.peers)?Array.from(S.peers.values()):[];}catch(e){}
+    var sig=peers.map(function(p){return p.id+':'+p.name+':'+p.role;}).join('|')+(capOn?'C':'');
+    if(!force&&sig===lastSig)return; lastSig=sig;
+    var myId=''; try{myId=(typeof S!=='undefined'&&S.me)?S.me.id:'';}catch(e){}
+    var rows=peers.map(function(p){
+      var ini=(p.name||'?').trim().split(/\s+/).map(function(w){return w[0];}).join('').slice(0,2).toUpperCase()||'?';
+      var acts='';
+      if(capOn&&p.id!==myId){
+        acts='<span class="cap-only"><button class="mini-btn" style="flex:none;padding:6px 10px" onclick="capKick(\''+p.id+'\')">Kick</button><button class="mini-btn" style="flex:none;padding:6px 10px" onclick="capForceMute(\''+p.id+'\',this)">Mute</button></span>';
+      }
+      var badge=(p.role==='Captain / IGL')?'<span class="mp-tag">👑 IGL</span>':'';
+      return '<div class="mp-row"><span class="mp-av">'+escapeHtml(ini)+'</span><span class="mp-name">'+escapeHtml(p.name||'Player')+'</span>'+badge+acts+'</div>';
+    }).join('');
+    box.innerHTML=rows||'<div class="mp-empty">Nobody here yet — tap Join</div>';
+  };
+  window.capKick=function(pid,name){
+    api('/api/control',{room:roomCodeVal(),from:S.me.id,action:'kick',value:pid})
+      .then(function(){toast2('Player removed from voice'); renderMembersSimple(true);})
+      .catch(function(e){toast2('Kick failed: '+(e.message||e),'red');});
+  };
+  window.capForceMute=function(pid,btn){
+    var on=!(btn&&btn.getAttribute('data-muted')==='1');
+    api('/api/control',{room:roomCodeVal(),from:S.me.id,action:'forceMute',value:{id:pid,muted:on}})
+      .then(function(){ if(btn){btn.setAttribute('data-muted',on?'1':'0'); btn.textContent=on?'Unmute':'Mute';} toast2(on?'Mic muted for player':'Mic unmuted'); })
+      .catch(function(e){toast2('Force-mute failed: '+(e.message||e),'red');});
+  };
+  /* ------- watch for kick / force-mute aimed at me ------- */
+  var watchSince=0, forcedMute=false;
+  setInterval(function(){
+    try{
+      var sel=$('roleSelect'); if(sel){var want=capOn?'Captain / IGL':'Member'; if(sel.value!==want)sel.value=want;}
+      renderMembersSimple(false);
+      var lb=$('lockLblSimple'); if(lb&&typeof S!=='undefined'&&S.meta)lb.textContent=S.meta.locked?'🔓 Unlock room':'🔒 Lock room';
+    }catch(e){}
+    try{
+      if(typeof S==='undefined'||!S.me||!S.me.id||!S.room)return;
+      var u=apiBase()+'/api/poll?room='+encodeURIComponent(S.room)+'&id='+encodeURIComponent(S.me.id)+'&since='+watchSince;
+      fetch(u).then(function(r){return r.json();}).then(function(j){
+        if(!j||!j.events)return;
+        j.events.forEach(function(ev){
+          watchSince=Math.max(watchSince,ev.seq||0);
+          if(ev.type==='control'&&ev.action==='kick'&&ev.value&&ev.value.id===S.me.id){
+            stopSpeak(); toast2('👑 IGL ne aapko room se remove kar diya','red');
+            try{leaveRoom(false);}catch(e){}
+          }
+          if(ev.type==='control'&&ev.action==='forceMute'&&ev.value&&ev.value.id===S.me.id){
+            if(ev.value.muted){forcedMute=true; if(!S.muted)toggleMute(); toast2('👑 IGL ne aapka mic mute kar diya','amber');}
+            else{if(forcedMute&&S.muted)toggleMute(); forcedMute=false; toast2('👑 IGL ne mic unmute kar diya');}
+          }
+        });
+      }).catch(function(){});
+    }catch(e){}
+  },1600);
+  applyCapUI();
+  setTimeout(function(){renderMembersSimple(true);},900);
 })();
 </script>
 </body>

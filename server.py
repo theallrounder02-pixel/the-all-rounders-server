@@ -77,7 +77,7 @@ def clean_room(code):
 # ---- Google login profiles (set GOOGLE_CLIENT_ID env on Render) ----
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "288879355287-mcggge1g9h5mlk1v3hneujc6i43pd7uj.apps.googleusercontent.com")  # baked fallback; env var can override
 PROFILES_FILE = ROOT / "profiles.json"
-ALLOWED_ROLES = {"Captain / IGL", "Rusher", "Sniper", "Support", "Coach", "Spectator"}
+ALLOWED_ROLES = {"Captain / IGL", "Rusher", "Sniper", "Support", "Coach", "Spectator", "Member"}
 
 def load_profiles():
     try:
@@ -173,7 +173,7 @@ class H(BaseHTTPRequestHandler):
 
         # static files
         name = "index.html" if path in ("/", "") else path.lstrip("/")
-        if name not in ("index.html", "manifest.webmanifest", "README.md", "THE-ALL-ROUNDERS.apk"):
+        if name not in ("index.html", "manifest.webmanifest", "README.md", "THE-ALL-ROUNDERS.apk", "logo.png"):
             return self.send_json({"error": "not found"}, 404)
         f = ROOT / name
         if not f.exists():
@@ -181,6 +181,7 @@ class H(BaseHTTPRequestHandler):
         data = f.read_bytes()
         ctype = ("text/html; charset=utf-8" if name.endswith(".html")
                  else "application/manifest+json" if name.endswith("webmanifest")
+                 else "image/png" if name.endswith(".png")
                  else "application/vnd.android.package-archive" if name.endswith(".apk")
                  else "text/plain; charset=utf-8")
         self.send_response(200)
@@ -240,12 +241,25 @@ class H(BaseHTTPRequestHandler):
 
         if path == "/api/control":
             frm = body.get("from")
-            action, value = body.get("action"), bool(body.get("value"))
+            action = body.get("action")
+            raw_value = body.get("value")
             with lock:
                 room = get_room(code)
                 p = room["peers"].get(frm)
                 if not p or p["role"] not in PRIVILEGED:
                     return self.send_json({"error": "Only Captain/IGL or Coach can change room controls."}, 403)
+                if action == "kick":
+                    target = str(raw_value or "")
+                    if target in room["peers"] and target != frm:
+                        room["peers"].pop(target)
+                        emit(room, {"type": "control", "action": "kick", "value": {"id": target}, "by": p["name"]})
+                    return self.send_json({"ok": True})
+                if action == "forceMute":
+                    v = raw_value if isinstance(raw_value, dict) else {}
+                    emit(room, {"type": "control", "action": "forceMute",
+                                "value": {"id": str(v.get("id", "")), "muted": bool(v.get("muted"))}, "by": p["name"]})
+                    return self.send_json({"ok": True})
+                value = bool(raw_value)
                 if action in room["meta"]:
                     room["meta"][action] = value
                 emit(room, {"type": "control", "action": action, "value": value, "by": p["name"]})

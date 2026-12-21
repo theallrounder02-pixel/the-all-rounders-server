@@ -115,16 +115,6 @@ select.f-in{appearance:none}
 .invite-box input{flex:1;background:#0a0c14;border:1px dashed #4a3a22;border-radius:10px;padding:9px 11px;font-size:11.5px;color:#ffd9a8;outline:none}
 .jb-note{font-size:11.5px;color:var(--faint);line-height:1.5}
 .jb-note b{color:var(--muted)}
-.profile-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin-top:9px}
-.profile-card{background:#0d1020;border:2px solid var(--line2);border-radius:14px;padding:10px 6px;text-align:center;transition:.15s}
-.profile-card:hover{border-color:var(--fire2);transform:translateY(-1px)}
-.profile-card:active{transform:scale(.96)}
-.profile-card.selected{border-color:var(--gold);background:#241a05;box-shadow:0 0 0 3px rgba(255,196,0,.18)}
-.profile-card .pa{width:44px;height:44px;border-radius:50%;margin:0 auto 6px;display:grid;place-items:center;font-weight:900;color:#fff;font-size:15px}
-.profile-card b{display:block;font-size:12.5px;line-height:1.15}
-.profile-card span{font-size:10px;font-weight:800;color:var(--gold);letter-spacing:.4px}
-.profile-card .tick{display:none;color:var(--gold);font-size:11px;font-weight:900}
-.profile-card.selected .tick{display:block}
 .google-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:13px}
 #googleBtnWrap{min-height:40px}
 .google-status{font-size:12px;color:var(--muted);line-height:1.5;flex:1;min-width:200px}
@@ -300,7 +290,6 @@ select.sel{width:100%;background:#15182b;border:1px solid var(--line2);border-ra
   .ctrl button{width:48px;height:48px;font-size:18px}
   .topbar{padding:9px 10px}.pill.hide-s{display:none}
   .tab{padding:7px 9px;font-size:12px}
-  .profile-grid{grid-template-columns:repeat(3,1fr)}
 }
 
 /* ===== TAR 1.2 REDESIGN (ember/cyber/toxic/royal accents) ===== */
@@ -336,7 +325,7 @@ body.focus .rail,body.focus .side,body.focus #right{display:none!important}
 /* ===== TAR 1.3 SIMPLE GOLD (logo-matched) ===== */
 :root{--bg:#0a0a0c;--panel:#121214;--panel2:#17171b;--panel3:#1f1f24;--line:#26262c;--line2:#3a3a42;--text:#f3efe4;--muted:#a39e93;--faint:#6d685f;--fire:#e8b33a;--fire2:#b98424;--gold:#f0c35c;--acc1:#e8b33a;--acc2:#b98424;--accSoft:rgba(232,179,58,.15);--radius:16px}
 html[data-accent="cyber"],html[data-accent="toxic"],html[data-accent="royal"]{--bg:#0a0a0c;--panel:#121214;--panel2:#17171b;--panel3:#1f1f24;--line:#26262c;--line2:#3a3a42;--fire:#e8b33a;--fire2:#b98424;--gold:#f0c35c;--acc1:#e8b33a;--acc2:#b98424;--accSoft:rgba(232,179,58,.15)}
-.rail,#right,#view-engine,.tabs,.match-card,.mic-strip,.accent-row,#googleClientIdInput,#btnBots,.jb-row2 .invite-box:first-child,.profile-card span,.icon-btns,#focusBtn,#rightBtn,#latencyPill,.pill.nc{display:none!important}
+.rail,#right,#view-engine,.tabs,.match-card,.mic-strip,.accent-row,#googleClientIdInput,#btnBots,.jb-row2 .invite-box:first-child,.icon-btns,#focusBtn,#rightBtn,#latencyPill,.pill.nc{display:none!important}
 #app{grid-template-columns:292px minmax(0,1fr)}
 @media(max-width:1180px){#app{grid-template-columns:292px minmax(0,1fr)}}
 @media(max-width:760px){#app{grid-template-columns:1fr}}
@@ -346,7 +335,7 @@ main{overflow-y:auto}
 #view-chat{display:block!important;flex:none}
 .chat-scroll{flex:none;height:300px;max-height:300px}
 .team-badge{background:none;clip-path:none;width:46px;height:46px}
-.team-badge img{width:46px;height:46px;border-radius:12px;object-fit:cover;display:block}
+.team-badge img{width:46px;height:46px;border-radius:12px;object-fit:contain;display:block}
 .tts-row{display:flex;gap:7px;padding:10px 14px 0;flex-wrap:wrap}
 .tts-row .mini-btn.on{border-color:var(--acc1);color:var(--gold)}
 .cap-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px;margin-top:12px}
@@ -456,7 +445,7 @@ body.captain .cap-only{display:inline-flex!important;gap:6px;margin-left:auto}
 
     <!-- STAGE -->
     <section class="view show" id="view-stage">
-      <div class="join-banner" id="joinBanner"><img src="logo.png" alt="" style="width:54px;height:54px;border-radius:14px;object-fit:cover;float:left;margin:2px 13px 2px 0">
+      <div class="join-banner" id="joinBanner"><img src="logo.png" alt="" style="width:54px;height:54px;border-radius:14px;object-fit:contain;float:left;margin:2px 13px 2px 0">
         <h2>🔥 Join <span>THE ALL ROUNDERS</span> voice room</h2>
         <p class="jb-sub">Real multiplayer voice — your squad joins from their own phones/PCs with the same room code or invite link. Set your name &amp; Free Fire role, tap join, allow mic. BOOYAH! 🏆</p>
         <div class="jb-grid">
@@ -471,15 +460,10 @@ body.captain .cap-only{display:inline-flex!important;gap:6px;margin-left:auto}
         </div>
         <div class="google-row">
           <div id="googleBtnWrap"><button class="btn-ghost" onclick="initGoogle(true)">🔐 Google se Login</button></div>
-          <div class="google-status" id="googleStatus">Guest mode — fixed profile tap karo, ya Google se login karke name/photo auto-set karo.</div>
+          <div class="google-status" id="googleStatus">Guest mode — apna naam likho aur Join karo, ya Google se login karo (naam auto-set hoga).</div>
           <button class="btn-ghost" id="btnGoogleLogout" style="display:none;padding:8px 12px" onclick="googleLogout()">Logout</button>
         </div>
         <input class="f-in" id="googleClientIdInput" style="margin-top:9px" placeholder="⚙️ Captain setup (ek baar): Google Client ID yahan paste karo — .apps.googleusercontent.com se khatam hota hai">
-        <div style="margin-top:14px">
-          <label class="lbl">👥 Squad Profiles — apna profile tap karo, name/role auto-set! 🔥</label>
-          <div class="profile-grid" id="profileGrid"></div>
-          <p class="jb-note" style="margin-top:7px">Default names diye gaye hain — pehli baar apna <b>profile tap karke name badlo</b> aur Join karo, profile <b>hamesha ke liye fix</b> ho jayega. Agli baar sirf profile tap → Join! ⚡</p>
-        </div>
         <div class="jb-row2">
           <div class="invite-box" title="APK mode: apka squad server URL yahan ek baar daalo — app yaad rakhega. Browser me isko khaali chhodo."><input id="serverUrl" placeholder="🌐 Squad server URL (APK/hosted) — e.g. https://the-all-rounders-server.onrender.com"></div>
           <div class="invite-box"><input id="inviteLink" readonly value="Invite link appears here after joining"><button class="btn-ghost" onclick="copyInvite()">Copy Link</button></div>
@@ -763,7 +747,6 @@ async function joinRoom(roomOverride){
   $('upName').textContent=name;
   $('selfAvatar').firstChild.textContent=initials(name);
   store.set('tar_identity',{name,role,base});
-  saveProfileFromJoin(name,role); renderProfiles();
   try{
     if(!S.listenOnly && role!=='Spectator'){
       await startMicStream();
@@ -1011,6 +994,7 @@ async function startMicStream(){
     monitorGain=actx.createGain(); monitorGain.gain.value=S.monitor/100;
     src.connect(rawAnalyser); rawAnalyser.connect(gateGain); gateGain.connect(cleanAnalyser); cleanAnalyser.connect(comp); comp.connect(dest); comp.connect(monitorGain); monitorGain.connect(actx.destination);
     micStreamOut=dest.stream; micTrack=dest.stream.getAudioTracks()[0];
+    try{ if(actx.state==='suspended') await actx.resume(); }catch(e){}
   }catch(e){
     micStreamOut=micRawStream; micTrack=micRawStream.getAudioTracks()[0];
   }
@@ -1149,6 +1133,12 @@ async function toggleCam(){
   toast('📹 Camera LIVE to the whole squad','green');
 }
 async function toggleScreen(){
+  // APK (WebView): getDisplayMedia unsupported hai -> native screen recorder fallback
+  if(window.TarScreen&&!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia)){
+    if(S.recScreen){ try{TarScreen.stopRecord();}catch(e){} }
+    else{ try{TarScreen.startRecord();}catch(e){ toast('🖥 Screen recording start nahi hua: '+e.message,'red'); } }
+    return;
+  }
   if(S.sharing){
     S.sharing=false; if(screenStream){screenStream.getTracks().forEach(t=>t.stop());screenStream=null;}
     await replaceVideoTrack(S.camOn&&camStream?camStream.getVideoTracks()[0]:null,'screen');
@@ -1159,7 +1149,10 @@ async function toggleScreen(){
     screenStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:60}},audio:false});
     screenStream.getVideoTracks()[0].addEventListener('ended',()=>toggleScreen());
     S.sharing=true; await replaceVideoTrack(screenStream.getVideoTracks()[0],'screen');
-  }catch(e){ toast('🖥 Screen picker cancelled/blocked. On phones, screen share may be limited by the browser.','amber'); return; }
+  }catch(e){
+    if(window.TarScreen){ try{TarScreen.startRecord(); return;}catch(_){} }
+    toast('🖥 Screen picker cancelled/blocked. On phones, screen share may be limited by the browser.','amber'); return;
+  }
   refreshControls(); renderStage(); sendPresence();
   toast('🖥 Sharing screen to squad — perfect for map plans!','green');
 }
@@ -1422,7 +1415,8 @@ function toggleClip(){
   const stream=micStreamOut||micRawStream;
   if(!stream){ toast('🎙 Enable mic first — clips record your callouts.','amber'); showView('engine'); return; }
   try{
-    recorder=new MediaRecorder(stream); recChunks=[];
+    let _mt=''; for(const c of ['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg']){ try{ if(MediaRecorder.isTypeSupported(c)){_mt=c;break;} }catch(e){} }
+    recorder=_mt?new MediaRecorder(stream,{mimeType:_mt}):new MediaRecorder(stream); recChunks=[];
     recorder.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data)};
     recorder.onstop=saveClip;
     recorder.start(1000); recording=true;
@@ -1435,10 +1429,11 @@ function saveClip(){
   const blob=new Blob(recChunks,{type:recChunks[0]?.type||'audio/webm'});
   const url=URL.createObjectURL(blob);
   const label='Clip • '+S.me.name+' • '+nowTime();
+  const ext=(blob.type.includes('mp4')?'m4a':blob.type.includes('ogg')?'ogg':'webm');
   const box=$('clipsList');
   if(box.querySelector('.empty'))box.innerHTML='';
   const div=document.createElement('div'); div.className='clip-item';
-  div.innerHTML=`<b>🎬 ${escapeHtml(label)}</b><audio controls src="${url}"></audio><div style="margin-top:5px"><a href="${url}" download="all-rounders-clip-${Date.now()}.webm">⬇ Download clip</a></div>`;
+  div.innerHTML=`<b>🎬 ${escapeHtml(label)}</b><audio controls src="${url}"></audio><div style="margin-top:5px"><a href="${url}" download="all-rounders-clip-${Date.now()}.${ext}">⬇ Download clip</a></div>`;
   box.prepend(div);
   toast('✅ Clip saved! Play/download it — share on WhatsApp/YouTube 🎉','green');
   if(S.joined) api('/api/chat',{room:S.room,from:S.me.id,text:'🎬 I clipped that moment!',chan:'memes'}).catch(()=>{});
@@ -1553,44 +1548,7 @@ window.addEventListener('beforeunload',()=>{
   if(S.joined&&S.me.id){ try{ navigator.sendBeacon(apiBase()+'/api/leave',new Blob([JSON.stringify({room:S.room,id:S.me.id})],{type:'application/json'})); }catch(e){} }
 });
 
-/* ================= FIXED SQUAD PROFILES ================= */
-const SQUAD_PROFILES=[
- {id:'cap',   name:'Aarav',       role:'Captain / IGL', icon:'👑', color:'linear-gradient(135deg,#dc2626,#f59e0b)'},
- {id:'rusher',name:'Rohit',       role:'Rusher',        icon:'⚡', color:'linear-gradient(135deg,#ff6b00,#dc2626)'},
- {id:'sniper',name:'Sneha',       role:'Sniper',        icon:'🎯', color:'linear-gradient(135deg,#2563eb,#06b6d4)'},
- {id:'support',name:'Arjun',      role:'Support',       icon:'🛟', color:'linear-gradient(135deg,#059669,#84cc16)'},
- {id:'coach', name:'Coach Kabir', role:'Coach',         icon:'🧠', color:'linear-gradient(135deg,#7c3aed,#db2777)'},
-];
-let selectedProfileId=store.get('tar_my_profile')||null;
-function getProfiles(){
-  const custom=store.get('tar_squad_profiles')||{};
-  return SQUAD_PROFILES.map(p=>custom[p.id]?{...p,...custom[p.id]}:p);
-}
-function renderProfiles(){
-  const g=$('profileGrid'); if(!g)return;
-  const curName=($('playerName').value||'').trim(), curRole=$('roleSelect')?$('roleSelect').value:'';
-  g.innerHTML=getProfiles().map(p=>{
-    const sel=p.id===selectedProfileId||(p.name===curName&&p.role===curRole&&curName);
-    return `<button class="profile-card ${sel?'selected':''}" onclick="selectProfile('${p.id}')">
-      <span class="tick">✓ SELECTED</span>
-      <div class="pa" style="background:${p.color}">${escapeHtml(initials(p.name))}</div>
-      <b>${p.icon} ${escapeHtml(p.name)}</b><span>${escapeHtml(p.role.toUpperCase())}</span>
-    </button>`}).join('');
-}
-function selectProfile(id){
-  const p=getProfiles().find(x=>x.id===id); if(!p)return;
-  selectedProfileId=id; store.set('tar_my_profile',id);
-  $('playerName').value=p.name; $('roleSelect').value=p.role;
-  setSelfAvatar(p.name,null);
-  $('upName').textContent=p.name;
-  renderProfiles();
-}
-function saveProfileFromJoin(name,role){
-  if(!selectedProfileId)return;
-  const all=store.get('tar_squad_profiles')||{};
-  all[selectedProfileId]={name,role};
-  store.set('tar_squad_profiles',all);
-}
+try{localStorage.removeItem('tar_squad_profiles');localStorage.removeItem('tar_my_profile');}catch(e){} /* squad profiles removed in 1.3.1 */
 
 /* ================= GOOGLE LOGIN ================= */
 const GOOGLE_CLIENT_ID_BAKED='288879355287-mcggge1g9h5mlk1v3hneujc6i43pd7uj.apps.googleusercontent.com'; // captain Client ID bhejega to yahan bake hoga
@@ -1612,7 +1570,7 @@ function updateGoogleStatus(){
     if(st)st.innerHTML='✅ <b>'+escapeHtml(googleSession.name||'Player')+'</b> ('+escapeHtml(googleSession.email||'')+') — naam/photo/role auto-set rahega har device par.';
     if(lb)lb.style.display='';
   }else{
-    if(st)st.innerHTML='Guest mode — fixed profile tap karo, ya Google se login karke name/photo auto-set karo.';
+    if(st)st.innerHTML='Guest mode — apna naam likho aur Join karo, ya Google se login karo (naam auto-set hoga).';
     if(lb)lb.style.display='none';
   }
 }
@@ -1636,7 +1594,7 @@ async function handleGoogleCredential(resp){
   setSelfAvatar(googleSession.name,googleSession.picture);
   const savedRoles=store.get('tar_roles_by_email')||{};
   if(savedRoles[info.email])$('roleSelect').value=savedRoles[info.email];
-  updateGoogleStatus(); renderProfiles();
+  updateGoogleStatus();
   try{
     const r=await api('/api/google-login',{idToken:resp.credential,role:$('roleSelect').value});
     if(r.profile){
@@ -1647,7 +1605,7 @@ async function handleGoogleCredential(resp){
       try{if(window.__tarSetCaptain)window.__tarSetCaptain(!!r.isCaptain);}catch(e){}
       setSelfAvatar(googleSession.name,googleSession.picture);
       const all=store.get('tar_roles_by_email')||{}; all[googleSession.email]=$('roleSelect').value; store.set('tar_roles_by_email',all);
-      updateGoogleStatus(); renderProfiles(); $('upName').textContent=googleSession.name;
+      updateGoogleStatus(); $('upName').textContent=googleSession.name;
       toast('✅ Google login ho gaya, <b>'+escapeHtml(googleSession.name)+'</b>! Ab har device par naam/role auto-set hoga. 🎉','green');
     }
   }catch(e){
@@ -1662,7 +1620,7 @@ function tarNativeGoogleLogin(){
       try{ window.TarGoogleLogin.setServerClientId(getGoogleClientId()); }catch(e){}
       window.TarGoogleLogin.startGoogleLogin();
     }else{
-      toast('📱 Is APK build me native Google login nahi mila — fixed profile se join karo, ya Chrome me web link se login karo.','amber');
+      toast('📱 Is APK build me native Google login nahi mila — naam likh kar Join karo, ya Chrome me web link se login karo.','amber');
     }
   }catch(e){ toast('Google login start nahi hua: '+e.message,'red'); }
 }
@@ -1732,7 +1690,6 @@ function googleLogout(){
   if(saved.base&&!q.get('room'))$('roomCode').value=saved.base;
   $('playerName').value=$('playerName').value||'';
   loadTurn();
-  renderProfiles();
   restoreGoogleSession();
   initGoogle(false);
   try{ const sv=localStorage.getItem('tar_server_url'); if(sv&&!String(sv).includes('e2b.app')&&!String(sv).includes('trycloudflare.com')&&$('serverUrl'))$('serverUrl').value=sv; else if(isApk()&&$('serverUrl'))$('serverUrl').value=apiBase(); }catch(e){}
@@ -1779,6 +1736,15 @@ function googleLogout(){
       <p class="sub">Higher (less negative) = stricter noise cut. Applies live while talking.</p>
       <input type="range" id="gateSimple" min="-70" max="-25" value="-50" style="margin-top:8px">
       <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted)"><span>-70 dB open</span><span id="gateSimpleVal">-50 dB</span><span>-25 dB strict</span></div>
+    </div>
+    <div class="cap-box">
+      <b>🎧 Voice Quality (Noise Cancel)</b>
+      <p class="sub">Shor kam karne ke liye teeno ON rakho — best sound milegi. Change karte hi mic auto-restart hoga.</p>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button class="btn-ghost" id="tglNoise" onclick="tarAudioToggle('noise')">Noise Cancel: ON</button>
+        <button class="btn-ghost" id="tglEcho" onclick="tarAudioToggle('echo')">Echo Cancel: ON</button>
+        <button class="btn-ghost" id="tglAgc" onclick="tarAudioToggle('agc')">Auto Gain: ON</button>
+      </div>
     </div>
     <div class="cap-box">
       <b>🧹 Cache &amp; Storage</b>
@@ -1964,11 +1930,15 @@ function googleLogout(){
       var joined=(typeof S!=='undefined'&&S&&S.joined);
       var room=(typeof S!=='undefined'&&S&&S.room)||'';
       var hasB=window.TarNotif&&TarNotif.start;
-      if(joined&&hasB&&!notifStarted){TarNotif.start(room||'ALLROUNDERS');notifStarted=true;}
+      var _svcDown=false; try{_svcDown=window.TarNotif.isRunning&&!TarNotif.isRunning();}catch(e){}
+      if(joined&&hasB&&(!notifStarted||_svcDown)){
+        var _micOk=false; try{_micOk=!!((typeof micTrack!=='undefined'&&micTrack)||(typeof micRawStream!=='undefined'&&micRawStream))||!!S.listenOnly;}catch(e){_micOk=true;}
+        if(_micOk&&document.visibilityState==='visible'){try{TarNotif.start(room||'ALLROUNDERS');}catch(e){} notifStarted=true;}
+      }
       if(!joined&&notifStarted){try{TarNotif.stop();}catch(e){}notifStarted=false;lastState='';}
       if(joined&&hasB&&notifStarted){
         var sig=room+'|'+(S.muted?'1':'0')+(S.deafened?'1':'0')+(S.sharing?'1':'0');
-        if(sig!==lastState){lastState=sig;try{TarNotif.update(!!S.muted,!!S.deafened,!!S.sharing);}catch(e){}}
+        if(sig!==lastState){lastState=sig;try{TarNotif.update(!!S.muted,!!S.deafened,!!(S.sharing||S.recScreen));}catch(e){}}
       }
     }catch(e){}
   },1500);
@@ -1995,11 +1965,19 @@ function googleLogout(){
       if(!src){var au=n.querySelector('audio'); src=au?au.getAttribute('src'):'';}
       if(!src||src.indexOf('blob:')!==0)return;
       var fname=(a&&a.getAttribute('download'))||('all-rounders-clip-'+Date.now()+'.webm');
-      fetch(src).then(function(r){return r.arrayBuffer();}).then(function(buf){
-        if(window.TarNotif&&TarNotif.saveFile){
-          var bytes=new Uint8Array(buf),bin='',CH=0x8000;
-          for(var i=0;i<bytes.length;i+=CH){bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));}
-          try{TarNotif.saveFile(fname,btoa(bin));}catch(e){}
+      fetch(src).then(function(r){return r.blob();}).then(function(blob){
+        if(window.TarNotif&&TarNotif.saveChunk){
+          var token='c'+Date.now().toString(36)+Math.floor(Math.random()*900000+100000),CH=256*1024,off=0,done=false;
+          function next(){
+            if(done)return;
+            if(off>=blob.size){done=true;try{TarNotif.saveFinish(token,fname,blob.type||'');}catch(e){}return;}
+            var part=blob.slice(off,off+CH),fr=new FileReader();
+            fr.onload=function(){try{TarNotif.saveChunk(token,String(fr.result).split(',',2)[1]||'');}catch(e){done=true;return;}off+=part.size;next();};
+            fr.onerror=function(){done=true;}; fr.readAsDataURL(part);
+          }
+          next();
+        }else if(window.TarNotif&&TarNotif.saveFile&&blob.size<900*1024){
+          var fr2=new FileReader(); fr2.onload=function(){try{TarNotif.saveFile(fname,String(fr2.result).split(',',2)[1]||'');}catch(e){}}; fr2.readAsDataURL(blob);
         }
       }).catch(function(){});
     });});
@@ -2033,6 +2011,70 @@ function googleLogout(){
       bar.querySelector('#ccLater').onclick=function(){try{localStorage.setItem('tar_last_clean',String(Date.now()));}catch(e){} bar.remove(); toast2('Yaad dila denge 30 din baad','amber');};
     }
   }catch(e){}
+})();
+</script>
+
+<script>
+/* TAR 1.3.1 audit layer: audio-quality toggles, AudioContext resume, native screen-record UI */
+(function(){
+  function $(id){return document.getElementById(id);}
+  function toast2(m,c){if(window.toast)toast(m,c||'green');}
+  try{
+    var au=JSON.parse(localStorage.getItem('tar_audio')||'null');
+    if(au&&typeof S!=='undefined'){['noise','echo','agc'].forEach(function(k){if(typeof au[k]==='boolean')S[k]=au[k];});}
+  }catch(e){}
+  function lab(k){return (typeof S!=='undefined'&&S[k])?'ON':'OFF';}
+  window.tarAudioRefresh=function(){
+    try{
+      var n=$('tglNoise'),e2=$('tglEcho'),a=$('tglAgc');
+      if(n)n.textContent='Noise Cancel: '+lab('noise');
+      if(e2)e2.textContent='Echo Cancel: '+lab('echo');
+      if(a)a.textContent='Auto Gain: '+lab('agc');
+    }catch(e){}
+  };
+  window.tarRestartMic=function(){
+    try{
+      if(typeof S!=='undefined'&&!S.joined&&!(typeof micTrack!=='undefined'&&micTrack)){
+        toast2('🎧 Setting save ho gaya — agle Join par apply hoga','amber'); return;
+      }
+      try{if(typeof micRawStream!=='undefined'&&micRawStream)micRawStream.getTracks().forEach(function(t){try{t.stop();}catch(e){}});}catch(e){}
+      micRawStream=null; micTrack=null; micStreamOut=null;
+      startMicStream().then(function(){
+        try{
+          if(typeof S!=='undefined'&&S.pcs){
+            S.pcs.forEach(function(pc){
+              try{var snd=pc.getSenders().find(function(s){return s.track&&s.track.kind==='audio';}); if(snd&&micTrack)snd.replaceTrack(micTrack);}catch(e){}
+            });
+          }
+        }catch(e){}
+        toast2('🎙 Mic restart — nayi sound settings live!','green');
+      }).catch(function(e){toast2('Mic restart fail: '+(e.name||e.message),'red');});
+    }catch(e){}
+  };
+  window.tarAudioToggle=function(k){
+    try{
+      S[k]=!S[k];
+      var au={}; try{au=JSON.parse(localStorage.getItem('tar_audio')||'{}');}catch(e){}
+      au[k]=S[k]; try{localStorage.setItem('tar_audio',JSON.stringify(au));}catch(e){}
+      tarAudioRefresh();
+      toast2('🎧 '+(k==='noise'?'Noise Cancel':k==='echo'?'Echo Cancel':'Auto Gain')+' '+(S[k]?'ON':'OFF'));
+      tarRestartMic();
+    }catch(e){toast2('Audio setting fail: '+e.message,'red');}
+  };
+  function resumeActx(){try{if(typeof actx!=='undefined'&&actx&&actx.state==='suspended')actx.resume();}catch(e){}}
+  document.addEventListener('pointerdown',resumeActx,true);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)resumeActx();});
+  window.onScreenRecState=function(st){
+    try{
+      if(st==='recording'){S.recScreen=true; toast2('⏺ Screen recording shuru — game khelo, recording chalti rahegi!','green');}
+      else if(st==='stopped'){S.recScreen=false; toast2('⏹ Screen recording band — file save ho rahi hai…');}
+      else if(st.indexOf('saved:')===0){S.recScreen=false; toast2('⬇ Screen recording save: Downloads/TAR-Clips/'+st.slice(6));}
+      else if(st.indexOf('error:')===0){S.recScreen=false; toast2('🖥 Screen recording error: '+st.slice(6),'red');}
+    }catch(e){}
+  };
+  var _op=window.openSettings;
+  window.openSettings=function(){if(_op)_op(); tarAudioRefresh();};
+  tarAudioRefresh();
 })();
 </script>
 </body>

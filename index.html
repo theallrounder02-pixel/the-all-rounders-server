@@ -980,11 +980,11 @@ async function startMicStream(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)
     throw new Error('mic API unavailable — open via HTTPS link or localhost');
   micRawStream=await navigator.mediaDevices.getUserMedia({audio:{
-    echoCancellation:S.echo,noiseSuppression:S.noise,autoGainControl:S.agc,sampleRate:48000,channelCount:1},video:false});
+    echoCancellation:S.echo,noiseSuppression:S.noise,autoGainControl:S.agc},video:false});
   const AC=window.AudioContext||window.webkitAudioContext;
   try{
     if(actx){try{await actx.close()}catch(e){}}
-    actx=new AC(S.lowLatency?{latencyHint:'interactive',sampleRate:48000}:{latencyHint:'balanced',sampleRate:48000});
+    actx=new AC({latencyHint:S.lowLatency?'interactive':'balanced'});
     const src=actx.createMediaStreamSource(micRawStream);
     rawAnalyser=actx.createAnalyser(); rawAnalyser.fftSize=256;
     gateGain=actx.createGain(); gateGain.gain.value=1;
@@ -1747,6 +1747,16 @@ function googleLogout(){
       </div>
     </div>
     <div class="cap-box">
+      <b>🐛 Debug Log (crash report)</b>
+      <p class="sub">App band/crash ho to ye log copy karke bhej do — asal wajah pakad lenge.</p>
+      <pre id="debugLogTxt" style="white-space:pre-wrap;word-break:break-all;font-size:10.5px;line-height:1.5;background:#0b0b10;border:1px solid var(--line);border-radius:10px;padding:9px;margin-top:9px;max-height:180px;overflow:auto">(log khaali hai — Refresh dabao)</pre>
+      <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap">
+        <button class="btn-ghost" onclick="tarDebugRefresh()">⟳ Refresh</button>
+        <button class="btn-ghost" onclick="tarDebugCopy()">📋 Copy log</button>
+        <button class="btn-ghost" onclick="tarDebugClear()">Clear</button>
+      </div>
+    </div>
+    <div class="cap-box">
       <b>🧹 Cache &amp; Storage</b>
       <p class="sub">App cache size: <span id="cacheSizeTxt">…</span>. Login/settings safe rahenge — sirf temporary files saaf hongi.</p>
       <button class="btn-ghost" style="margin-top:8px" onclick="clearAppCache()">Clear cache now</button>
@@ -2075,6 +2085,47 @@ function googleLogout(){
   var _op=window.openSettings;
   window.openSettings=function(){if(_op)_op(); tarAudioRefresh();};
   tarAudioRefresh();
+})();
+</script>
+
+<script>
+/* TAR 1.3.2 debug layer: error capture + join-step logging + debug log viewer */
+(function(){
+  function tarLog(m){try{if(window.TarLog&&TarLog.log)TarLog.log(m);}catch(e){}}
+  window.tarLog=tarLog;
+  window.addEventListener('error',function(e){try{tarLog('JSERROR '+(e.message||'')+' @ '+(e.filename||'')+':'+(e.lineno||''));}catch(x){}});
+  window.addEventListener('unhandledrejection',function(e){try{tarLog('PROMISE-REJECT '+(e.reason&&e.reason.message?e.reason.message:String(e.reason)));}catch(x){}});
+  function $(id){return document.getElementById(id);}
+  window.tarDebugRefresh=function(){
+    var el=$('debugLogTxt'); if(!el)return;
+    try{
+      if(window.TarLog&&TarLog.getLog){el.textContent=TarLog.getLog()||'(empty)';}
+      else el.textContent='Debug bridge nahi mila (browser mode). APK me chalega.';
+    }catch(e){el.textContent='Log read fail: '+e.message;}
+  };
+  window.tarDebugCopy=function(){
+    var el=$('debugLogTxt'); if(!el)return;
+    var txt=el.textContent||'';
+    function done(){if(window.toast)toast('🐛 Debug log copy ho gaya — yahan paste karo','green');}
+    function fallback(){
+      try{var ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();done();}catch(e){if(window.toast)toast('Log ko long-press karke copy karo','amber');}
+    }
+    try{
+      if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done,function(){fallback();});}
+      else fallback();
+    }catch(e){fallback();}
+  };
+  window.tarDebugClear=function(){try{if(window.TarLog&&TarLog.clearLog)TarLog.clearLog();}catch(e){} tarDebugRefresh();};
+  try{
+    var _jr=window.joinRoom;
+    if(_jr){window.joinRoom=async function(){tarLog('JOIN start'); try{var r=await _jr.apply(null,arguments); tarLog('JOIN done joined='+(typeof S!=='undefined'?S.joined:'?')); return r;}catch(e){tarLog('JOIN FAIL '+(e&&e.message?e.message:e)); throw e;}};}
+  }catch(e){}
+  try{
+    var _sm=window.startMicStream;
+    if(_sm){window.startMicStream=async function(){tarLog('MIC start'); try{var r=await _sm.apply(null,arguments); tarLog('MIC ok'); return r;}catch(e){tarLog('MIC FAIL '+(e&&(e.name||e.message))); throw e;}};}
+  }catch(e){}
+  var _op=window.openSettings; window.openSettings=function(){if(_op)_op(); tarDebugRefresh();};
+  tarLog('DEBUG layer ready');
 })();
 </script>
 </body>

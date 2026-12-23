@@ -697,7 +697,7 @@ function apiBase(){
   if(isApk()) return 'https://the-all-rounders-server.onrender.com';
   return '';
 }
-window.__TarBuild='b-20261223-144';
+window.__TarBuild='b-20261223-146';
 /* APK auto-update: bundled page pehle khulta hai (instant, offline-ready).
    Server par naya build ho toh naya page server se laakar isi jagah laga deta hai — reinstall nahi padta. */
 (function tarAutoUpdate(){
@@ -1232,8 +1232,13 @@ async function toggleCam(){
 }
 async function toggleScreen(){
   // APK (WebView): getDisplayMedia unsupported hai -> native screen recorder fallback
-  if(window.TarScreen&&!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia)){
-    toast('🖥 Phone par live screen share is app mein nahi chalta — recording/save ke liye 🎬 Clip use karo. Live share browser/PC par milega.','amber');
+  if(window.TarScreen){
+    if(S.recScreenShare||S.sharing){ try{TarScreen.stopShare();}catch(e){} return; }
+    if(S._shareReq){ return; }
+    if(!S.joined){ toast('Join the room first.','amber'); return; }
+    if(_nativeClip){ try{TarScreen.stopRecord();}catch(e){} try{stopVoiceMix();}catch(e){} _nativeClip=false; try{setClipBtn(false);}catch(e){} toast('🎬 Clip band (save ho gaya) — ab screen share shuru…'); }
+    S._shareReq=true;
+    try{ TarScreen.startShare(); }catch(e){ S._shareReq=false; toast('🖥 Screen share start nahi hua: '+e.message,'red'); }
     return;
   }
   if(S.sharing){
@@ -1544,6 +1549,7 @@ function toggleClip(){
   // APK: Clip = SCREEN recording (video + tumhari awaaz + game sound) + alag voice-mix file (saari awaazein)
   if(window.TarScreen){
     if(_nativeClip){ _nativeClip=false; setClipBtn(false); try{TarScreen.stopRecord();}catch(e){} stopVoiceMix(); return; }
+    if(window.TarScreen&&S.recScreenShare){ try{TarScreen.stopShare();}catch(e){} }
     if(S.sharing){ S.sharing=false; if(screenStream){ try{screenStream.getTracks().forEach(function(t){t.stop();});}catch(e){} screenStream=null; } try{replaceVideoTrack(null,'screen');}catch(e){} refreshControls(); renderStage(); sendPresence(); toast('🖥 Live share band — Clip recording shuru…'); }
     _nativeClip=true; setClipBtn(true);
     try{ TarScreen.startRecord(); }catch(e){ _nativeClip=false; setClipBtn(false); toast('🖥 Screen clip start nahi hua: '+e.message,'red'); return; }
@@ -2274,11 +2280,51 @@ function googleLogout(){
   window.onScreenRecState=function(st){
     try{
       if(st==='recording'){S.recScreen=true; toast2('⏺ Screen recording shuru — game khelo, recording chalti rahegi!','green');}
+      else if(st==='sharing'){S.recScreenShare=true; S._shareReq=false; toast2('🖥 Screen capture shuru — squad ko live dikh raha hai…','green');}
       else if(st==='stopped'){S.recScreen=false; toast2('⏹ Screen recording band — file save ho rahi hai…');}
+      else if(st==='share-stopped'){ _shareStoppedUI(); toast2('🖥 Screen share band ho gaya'); }
       else if(st.indexOf('saved:')===0){S.recScreen=false; _nativeClip=false; try{setClipBtn(false);}catch(e){} toast2('⬇ Screen recording save: Downloads/TAR-Clips/'+st.slice(6));}
-      else if(st.indexOf('error:')===0){S.recScreen=false; _nativeClip=false; try{setClipBtn(false);}catch(e){} toast2('🖥 Screen recording error: '+st.slice(6),'red');}
+      else if(st.indexOf('error:')===0){ var _wasShare=!!S.recScreenShare; S.recScreen=false; S._shareReq=false; _nativeClip=false; try{setClipBtn(false);}catch(e){} if(_wasShare)_shareStoppedUI(); toast2('🖥 Screen recording error: '+st.slice(6),'red'); }
     }catch(e){}
   };
+  var _shareCanvas=null,_shareCtx=null,_shareStream=null,_shareBusy=false;
+  function _ensureShareTrack(){
+    if(!_shareCanvas){ _shareCanvas=document.createElement('canvas'); _shareCanvas.width=854; _shareCanvas.height=480; _shareCtx=_shareCanvas.getContext('2d'); }
+    if(!_shareStream){ _shareStream=_shareCanvas.captureStream(15); try{ screenStream=_shareStream; }catch(e){} }
+    return _shareStream.getVideoTracks()[0];
+  }
+  window.__tarScreenFrame=function(b64){
+    try{
+      if(!b64||_shareBusy)return;
+      _shareBusy=true;
+      var img=new Image();
+      img.onload=function(){
+        _shareBusy=false;
+        try{
+          if(!_shareCanvas){ _shareCanvas=document.createElement('canvas'); _shareCtx=_shareCanvas.getContext('2d'); }
+          var nw=img.naturalWidth||854, nh=img.naturalHeight||480;
+          if(_shareCanvas.width!==nw||_shareCanvas.height!==nh){ _shareCanvas.width=nw; _shareCanvas.height=nh; }
+          var tr=_ensureShareTrack();
+          _shareCtx.drawImage(img,0,0,_shareCanvas.width,_shareCanvas.height);
+          if(!S.sharing){
+            S.sharing=true;
+            replaceVideoTrack(tr,'screen').then(function(){ refreshControls(); renderStage(); sendPresence(); toast2('🖥 Screen live share shuru — squad ko dikh raha hai!','green'); }).catch(function(){});
+          }
+        }catch(e){}
+      };
+      img.onerror=function(){ _shareBusy=false; };
+      img.src='data:image/jpeg;base64,'+b64;
+    }catch(e){ _shareBusy=false; }
+  };
+  function _shareStoppedUI(){
+    try{
+      if(_shareStream){ _shareStream.getTracks().forEach(function(t){ try{t.stop();}catch(e){} }); _shareStream=null; }
+      try{ screenStream=null; }catch(e){}
+      S.sharing=false; S.recScreenShare=false; S._shareReq=false;
+      replaceVideoTrack((typeof camStream!=='undefined'&&camStream&&S.camOn)?camStream.getVideoTracks()[0]:null,'screen');
+      refreshControls(); renderStage(); sendPresence();
+    }catch(e){}
+  }
   var _op=window.openSettings;
   window.openSettings=function(){if(_op)_op(); tarAudioRefresh();};
   tarAudioRefresh();

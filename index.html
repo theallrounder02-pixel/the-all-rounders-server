@@ -697,7 +697,7 @@ function apiBase(){
   if(isApk()) return 'https://the-all-rounders-server.onrender.com';
   return '';
 }
-window.__TarBuild='b-20261223-148';
+window.__TarBuild='b-20261223-149';
 /* APK auto-update: bundled page pehle khulta hai (instant, offline-ready).
    Server par naya build ho toh naya page server se laakar isi jagah laga deta hai — reinstall nahi padta. */
 (function tarAutoUpdate(){
@@ -956,10 +956,11 @@ function createPC(peer,isInitiator){
   const stream=new MediaStream(); S.streams.set(peer.id,stream);
   let aEl=document.querySelector('audio[data-peer="'+peer.id+'"]');
   if(!aEl){ aEl=document.createElement('audio'); aEl.dataset.peer=peer.id; aEl.autoplay=true; $('remoteAudios').appendChild(aEl); }
-  aEl.srcObject=stream;
+  aEl.srcObject=stream; try{applyDeafen();}catch(e){}
   if(micTrack) { try{pc.addTrack(micTrack,micStreamOut)}catch(e){} tuneAudioSender(pc); }
   if(S.camOn&&camStream) try{pc.addTrack(camStream.getVideoTracks()[0],camStream)}catch(e){}
   if(S.sharing&&screenStream) try{pc.addTrack(screenStream.getVideoTracks()[0],screenStream)}catch(e){}
+  try{ if(!pc.getTransceivers().some(t=>t.kind==='video')) pc.addTransceiver('video',{direction:'sendrecv'}); }catch(e){}
   pc.ontrack=e=>{
     stream.addTrack(e.track);
     if(e.track.kind==='audio' && !S.analysers.has(peer.id)){
@@ -970,6 +971,7 @@ function createPC(peer,isInitiator){
   pc.onicecandidate=e=>{ if(e.candidate) sendSignal(peer.id,'ice',e.candidate.toJSON()); };
   pc.onnegotiationneeded=async()=>{
     if(pc._stable) await negotiate(peer.id);
+    else pc._wantNeg=true;
   };
   pc.onconnectionstatechange=()=>{
     if(pc.connectionState==='failed'){ console.warn('peer failed',peer.id); }
@@ -992,7 +994,9 @@ async function handleSignal(from,payload){
   const {kind,data}=payload;
   let peer=S.peers.get(from);
   if(kind==='presence'){
-    if(peer){ peer.camOn=!!data.camOn; peer.sharing=!!data.sharing; }
+    if(peer){ peer.camOn=!!data.camOn; var _wasSh=peer.sharing; peer.sharing=!!data.sharing; peer.deafened=!!data.deafened; peer._pres=true;
+      if(peer.sharing&&!_wasSh){ try{ toast('🖥 <b>'+escapeHtml(peer.name)+'</b> screen share kar rahe hain — unki tile pe tap karke bada dekho','green'); }catch(e){} }
+    }
     renderStage(); return;
   }
   if(kind==='soundboard'){ playTone(data.freq||880); toast('🔊 Squad soundboard: <b>'+escapeHtml(data.label)+'</b>','fire'); return; }
@@ -1008,11 +1012,11 @@ async function handleSignal(from,payload){
       await flushIce(from);
       const ans=await pc.createAnswer(); await pc.setLocalDescription(ans);
       sendSignal(from,'answer',{type:ans.type,sdp:ans.sdp});
-      pc._stable=true;
+      pc._stable=true; if(pc._wantNeg){pc._wantNeg=false; negotiate(from);}
     }else if(kind==='answer'){
       await pc.setRemoteDescription(new RTCSessionDescription(data));
       await flushIce(from);
-      pc._stable=true;
+      pc._stable=true; if(pc._wantNeg){pc._wantNeg=false; negotiate(from);}
     }else if(kind==='ice'){
       if(pc.remoteDescription&&pc.remoteDescription.type) await pc.addIceCandidate(new RTCIceCandidate(data));
       else { const q=S.iceQ.get(from)||[]; q.push(data); S.iceQ.set(from,q); }
@@ -1032,7 +1036,7 @@ function closePeer(id){
 }
 async function sendPresence(){
   if(!S.joined)return;
-  sendSignal('all','presence',{camOn:S.camOn,sharing:S.sharing});
+  sendSignal('all','presence',{camOn:S.camOn,sharing:S.sharing,deafened:S.deafened});
 }
 
 /* ================= MIC (real processed send-path) ================= */
@@ -1260,9 +1264,9 @@ async function toggleScreen(){
 }
 async function replaceVideoTrack(track,which){
   for(const [id,pc] of S.pcs){
-    const sender=pc.getSenders().filter(s=>s.track&&s.track.kind==='video').pop();
     try{
-      if(sender){ await sender.replaceTrack(track); }
+      var tr=pc.getTransceivers().find(t=>t.kind==='video');
+      if(tr){ await tr.sender.replaceTrack(track||null); }
       else if(track){ pc.addTrack(track, which==='screen'?screenStream:camStream); }
     }catch(e){console.warn(e)}
   }
@@ -1279,14 +1283,20 @@ function refreshControls(){
   $('miniMic').classList.toggle('off',S.muted); $('miniDeaf').classList.toggle('off',S.deafened);
   $('ncPillState').textContent=S.noise?'ON':'OFF';
   $('upStatus').textContent=!S.joined?'Tap join to connect':(S.deafened?'Deafened':(S.muted?'Muted':(S.listenOnly||S.me.role==='Spectator'?'Listening 👁':'Live • '+S.me.role)));
-  applyMicTrack();
+  applyMicTrack(); applyDeafen();
 }
 function updateMicUI(){
   $('micStateLabel').textContent=!S.joined?'NOT CONNECTED':(micTrack?'MIC LIVE • AI NC '+(S.noise?'ON':'OFF'):'LISTEN ONLY');
   refreshControls();
 }
+function applyDeafen(){
+  var d=!!S.deafened;
+  try{ document.querySelectorAll('#remoteAudios audio').forEach(function(a){ a.muted=d; a.volume=d?0:1; }); }catch(e){}
+  try{ var ma=$('musicAudio'); if(ma)ma.muted=d; }catch(e){}
+  try{ if(typeof monitorGain!=='undefined'&&monitorGain){ if(d)monitorGain.gain.value=0; else monitorGain.gain.value=(S.monitor||0)/100; } }catch(e){}
+}
 function toggleMute(){ S.muted=!S.muted; if(S.muted)S.deafened=false; refreshControls(); renderStage(); sendPresence(); toast(S.muted?'🔇 Muted — squad can\'t hear you':'🎙 Mic open — squad hears you'); }
-function toggleDeafen(){ S.deafened=!S.deafened; if(S.deafened)S.muted=false; refreshControls(); renderStage(); toast(S.deafened?'🎧 Deafened':'🎧 Deafen off'); }
+function toggleDeafen(){ S.deafened=!S.deafened; if(S.deafened)S.muted=false; refreshControls(); applyDeafen(); renderStage(); sendPresence(); toast(S.deafened?'🎧 Deafened — sabki awaaz band, tum bhi nahi bologe':'🎧 Deafen off — awaaz wapas ON'); }
 function togglePTT(){ S.ptt=!S.ptt; if(!S.ptt)S.pttHeld=false; refreshControls(); renderQuick(); toast(S.ptt?'🎤 Push-to-Talk ON — hold SPACE / PTT button':'🎤 Open mic mode','fire'); }
 function quickToggleNoise(){ S.noise=!S.noise; refreshControls(); renderToggles(); renderQuick(); toast(S.noise?'🔇 AI Noise ON — background awaaz ab gate hogi':'🔇 AI Noise OFF — raw awaaz'); }
 function togglePriority(){ S.meta.priority=!S.meta.priority; renderControlButtons(); renderQuick(); toast(S.meta.priority?'⭐ Priority Speaker ON — IGL ducks the room':'⭐ Priority Speaker OFF','fire'); }
@@ -1355,16 +1365,7 @@ function renderStage(){
   const g=$('stageGrid'); if(!g)return;
   const peers=displayPeers();
   let html='';
-  // screen tiles
-  const screenOwner=peers.find(p=>p.sharing);
-  if(screenOwner){
-    const isSelf=screenOwner.id===S.me.id;
-    html+=`<div class="tile screen-tile"><span class="screen-label">● LIVE SCREEN — ${escapeHtml(screenOwner.name)}</span>`;
-    if(isSelf&&screenStream) html+=`<video data-screen="self" autoplay playsinline></video>`;
-    else if(!isSelf&&S.streams.get(screenOwner.id)) html+=`<video data-screen="${screenOwner.id}" autoplay playsinline></video>`;
-    else html+=`<div class="wait-tile" style="position:absolute;inset:0;display:grid;place-items:center">🖥 Screen share incoming…</div>`;
-    html+=`<span class="tile-tag">🖥 ${escapeHtml(screenOwner.name)}'s screen</span></div>`;
-  }
+  // (screen share ab alag top-tile nahi — owner ki normal tile me hi live video dikhta hai, tap = bada view)
   const ordered=[...peers.filter(p=>p.id===S.me.id),...peers.filter(p=>p.id!==S.me.id)];
   const showSelf=ordered.length===0||S.me.id||!S.joined;
   const tiles=[];
@@ -1377,14 +1378,17 @@ function renderStage(){
   }
   html+=ordered.map(p=>{
     const isSelf=p.id===S.me.id;
-    const muted=isSelf?!effectiveMicOn():(p.localMute||p.role==='Spectator'||(S.meta.captainOnly&&!PRIV.includes(p.role)));
-    const cam=isSelf?S.camOn:!!p.camOn;
+    const muted=isSelf?!effectiveMicOn():(p.localMute||p.deafened||p.role==='Spectator'||(S.meta.captainOnly&&!PRIV.includes(p.role)));
     const stream=S.streams.get(p.id);
+    const streamHasVid=!!(stream&&stream.getVideoTracks&&stream.getVideoTracks().length>0);
+    const peerSharing=isSelf?!!S.sharing:!!(p.sharing||(!p._pres&&streamHasVid&&!p.camOn));
+    const hasVid=isSelf?((S.sharing&&screenStream)||(S.camOn&&camStream)):(streamHasVid&&(p.camOn||peerSharing));
+    const selfMirrored=isSelf&&!!(S.sharing&&screenStream);
     return `<div class="tile ${isSelf?'self':''} ${p.speaking&&!muted?'speaking':''}" data-tile="${p.id}">
-      ${cam&&isSelf&&camStream?`<video data-cam="self" class="mirror" autoplay playsinline muted></video>`:''}
-      ${cam&&!isSelf&&stream?`<video data-cam="${p.id}" autoplay playsinline></video>`:''}
-      ${!cam?`<div class="big-av" style="background:linear-gradient(135deg,#4a360f,#1d1403);border:2px solid #c9a227;color:#f3d27a;font-family:Georgia,serif">${escapeHtml(initials(p.name))}</div>`:''}
-      ${cam&&!isSelf&&!stream?`<div class="cam-fake"><div class="big-av" style="background:linear-gradient(135deg,#4a360f,#1d1403);border:2px solid #c9a227;color:#f3d27a;font-family:Georgia,serif">${escapeHtml(initials(p.name))}</div></div>`:''}
+      ${hasVid?`<video data-vid="${p.id}" class="${selfMirrored?'mirror':''}" autoplay playsinline ${isSelf?'muted':''}></video>`:''}
+      ${!hasVid?`<div class="big-av" style="background:linear-gradient(135deg,#4a360f,#1d1403);border:2px solid #c9a227;color:#f3d27a;font-family:Georgia,serif">${escapeHtml(initials(p.name))}</div>`:''}
+      ${hasVid?`<button class="tile-expand" data-expand="${p.id}" title="Bada dekho">⛶</button>`:''}
+      ${peerSharing?`<span class="tile-share-badge">🖥 SCREEN${isSelf?' (you)':''}</span>`:''}
       <span class="tile-ping">${p.ping?p.ping+'ms':(isSelf?'YOU':'··')}</span>
       <span class="tile-tag"><span class="role ${ROLECLS[p.role]||''}">${escapeHtml((p.role||'Player').toUpperCase())}</span>${escapeHtml(p.name)}${isSelf?' (You)':''}${p.bot?' 🤖':''}</span>
       <span class="tile-mic ${muted?'muted':(p.speaking?'live':'')}">${muted?'🔇':'🎙'}</span>
@@ -1395,14 +1399,61 @@ function renderStage(){
   try{ var _rd=$('roomDesc'); if(_rd&&S.joined)_rd.textContent='● '+(S.peers.size+1)+' online'; var _lo2=$('lobbyOnline'); if(_lo2)_lo2.textContent=S.joined?((S.peers.size+1)+' ONLINE'):'ONLINE'; }catch(e){}
   // attach media
   const attach=(sel,stream,mirror)=>{const v=g.querySelector(sel); if(v&&stream){v.srcObject=stream; v.muted=!!mirror;}};
-  if(S.camOn&&camStream) attach('[data-cam="self"]',camStream,true);
-  if(S.sharing&&screenStream) attach('[data-screen="self"]',screenStream,true);
+  if(S.sharing&&screenStream) attach('[data-vid="self"]',screenStream,true);
+  else if(S.camOn&&camStream) attach('[data-vid="self"]',camStream,true);
   for(const p of peers){
     if(p.id===S.me.id)continue;
     const st=S.streams.get(p.id); if(!st)continue;
-    attach('[data-cam="'+p.id+'"]',st,false);
-    attach('[data-screen="'+p.id+'"]',st,true);
+    attach('[data-vid="'+p.id+'"]',st,false);
   }
+  try{ bindTheatreGrid(); }catch(e){}
+  try{
+    if(_theatrePeer&&_theatrePeer!=='self'&&_theatrePeer!==S.me.id){
+      var _tp=S.peers.get(_theatrePeer); var _tst=S.streams.get(_theatrePeer);
+      var _tv=!!(_tst&&_tst.getVideoTracks&&_tst.getVideoTracks().length>0);
+      if(!_tp||!_tv||!(_tp.camOn||_tp.sharing||(!_tp._pres&&_tv))) closeTheatre();
+    }else if(_theatrePeer&&(_theatrePeer==='self'||_theatrePeer===S.me.id)&&!S.sharing&&!S.camOn) closeTheatre();
+  }catch(e){}
+}
+/* ===== Screen-share theatre: tile pe tap = bada view (fullscreen button bhi hai) ===== */
+var _theatrePeer=null;
+function ensureTheatre(){
+  if(document.getElementById('tarTheatre'))return;
+  var st=document.createElement('style'); st.id='tarTheatreCss';
+  st.textContent='#tarTheatre{position:fixed;inset:0;z-index:2147482000;background:#000;display:none;flex-direction:column}#tarTheatre.show{display:flex}#tarTheatre .tt-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:rgba(10,8,20,.95);color:#f3d27a;font-size:13px;font-weight:700}#tarTheatre .tt-head button{background:#c9a227;color:#1d1403;border:0;border-radius:8px;padding:7px 12px;font-weight:800;font-size:12px;cursor:pointer}#tarTheatre .tt-head button:last-child{background:#b3541e;color:#fff}#ttVid{flex:1;width:100%;height:100%;object-fit:contain;background:#000}.tile-expand{position:absolute;right:8px;bottom:8px;z-index:5;width:38px;height:38px;border-radius:50%;border:2px solid #c9a227;background:rgba(0,0,0,.65);color:#f3d27a;font-size:17px;cursor:pointer;line-height:1}.tile-share-badge{position:absolute;left:8px;top:8px;z-index:5;background:#b3541e;color:#fff;font-size:10px;font-weight:800;letter-spacing:.5px;padding:4px 8px;border-radius:20px}';
+  document.head.appendChild(st);
+  var d=document.createElement('div'); d.id='tarTheatre';
+  d.innerHTML='<div class="tt-head"><span id="ttLabel">🖥 Screen</span><span><button id="ttFs">⛶ Fullscreen</button> <button id="ttClose">✕ Close</button></span></div><video id="ttVid" autoplay playsinline muted></video>';
+  document.body.appendChild(d);
+  document.getElementById('ttClose').onclick=function(){closeTheatre();};
+  document.getElementById('ttFs').onclick=function(){ try{ var el=document.getElementById('tarTheatre'); if(el&&el.requestFullscreen)el.requestFullscreen(); }catch(e){} };
+}
+function openTheatre(pid){
+  try{
+    ensureTheatre();
+    var vid=document.getElementById('ttVid'), lbl=document.getElementById('ttLabel');
+    var stream=null;
+    if(pid==='self'||pid===S.me.id){ stream=(S.sharing&&screenStream)||camStream||null; lbl.textContent=S.sharing?'🖥 Tumhari screen':'🎥 Tumhara camera'; }
+    else{ var p=S.peers.get(pid); stream=S.streams.get(pid)||null; var nm=p?p.name:'Player'; var sh=p&&(p.sharing||(!p._pres&&!p.camOn)); lbl.textContent=(sh?'🖥 ':'🎥 ')+nm+(sh?' ka screen':' ka camera'); }
+    if(!stream)return;
+    _theatrePeer=pid; vid.srcObject=stream; vid.muted=true;
+    document.getElementById('tarTheatre').classList.add('show');
+  }catch(e){}
+}
+function closeTheatre(){
+  try{ var t=document.getElementById('tarTheatre'); if(t)t.classList.remove('show'); var v=document.getElementById('ttVid'); if(v)v.srcObject=null; }catch(e){}
+  _theatrePeer=null;
+}
+function bindTheatreGrid(){
+  var g=document.getElementById('stageGrid'); if(!g||g.__tarThBound)return; g.__tarThBound=true;
+  g.addEventListener('click',function(e){
+    try{
+      var eb=e.target.closest?e.target.closest('[data-expand]'):null;
+      var tile=e.target.closest?e.target.closest('[data-tile]'):null;
+      var pid=eb?eb.getAttribute('data-expand'):(tile?tile.getAttribute('data-tile'):null);
+      if(pid)openTheatre(pid);
+    }catch(err){}
+  });
 }
 function peerIsMuted(p){
   if(p.id===S.me.id) return !effectiveMicOn();
@@ -1713,6 +1764,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='Space'&&S.ptt){e.preventDefault(); if(!S.pttHeld){S.pttHeld=true; refreshControls();}}
   else if(e.key==='m'||e.key==='M')toggleMute();
   else if(e.key==='d'||e.key==='D')toggleDeafen();
+  else if(e.key==='Escape'){ try{closeTheatre();}catch(err){} }
   else if(e.key>='1'&&e.key<='5'){const keys=['booyah','rush','spot','gloo','revive'];const labels={booyah:'Booyah! 🏆',rush:'Rush kar! ⚡',spot:'Enemy spotted! 👁',gloo:'Gloo wall lagao! 🧱',revive:'Revive do bhai! 🙏'};playSoundboard(labels[keys[e.key-1]],keys[e.key-1]);}
 });
 document.addEventListener('keyup',e=>{ if(e.code==='Space'&&S.ptt){S.pttHeld=false; refreshControls();} });
@@ -2436,6 +2488,7 @@ function googleLogout(){
   }
   function applyMusic(m){
     if(!m||!m.act)return;
+    try{ var _mma=$('musicAudio'); if(_mma)_mma.muted=!!S.deafened; }catch(e){}
     if((m.act==='play'||m.act==='cue')&&m.ts&&m.ts*1000<leaveSuppress)return;
     try{
       if(m.act==='play'){

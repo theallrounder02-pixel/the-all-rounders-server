@@ -1,6 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" style="background:#08070f">
 <head>
+<style>
+#tarSplash{position:fixed;inset:0;z-index:2147483000;background:#08070f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;transition:opacity .45s ease;animation:splAutohide .5s ease 3.2s forwards}
+#tarSplash.gone{opacity:0;pointer-events:none}
+#tarSplash .spl-logo{width:86px;height:86px;border-radius:50%;padding:3px;background:conic-gradient(from 210deg,#F1D27A,#8A6D2F,#F1D27A,#B8912E,#F1D27A);box-shadow:0 0 28px rgba(212,175,55,.35)}
+#tarSplash .spl-logo img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;background:#0A0A0C}
+#tarSplash .spl-txt{font-family:Georgia,serif;font-weight:900;letter-spacing:4px;font-size:15px;color:#EAC95C;text-align:center}
+#tarSplash .spl-bar{width:124px;height:3px;border-radius:3px;background:#241b08;overflow:hidden}
+#tarSplash .spl-bar i{display:block;height:100%;width:40%;background:linear-gradient(90deg,#8A6D2F,#F1D27A);border-radius:3px;animation:splslide 1s ease-in-out infinite}
+@keyframes splslide{0%{transform:translateX(-110%)}100%{transform:translateX(310%)}}
+@keyframes splAutohide{to{opacity:0;visibility:hidden}}
+</style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#08070f">
@@ -353,6 +364,7 @@ body.captain .cap-only{display:inline-flex!important;gap:6px;margin-left:auto}
 </style>
 </head>
 <body>
+<div id="tarSplash"><div class="spl-logo"><img src="logo.png" alt=""></div><div class="spl-txt">THE ALL ROUNDERS</div><div class="spl-bar"><i></i></div></div>
 <div class="ptt-hint" id="pttHint">● TRANSMITTING — release to stop</div>
 <div id="app">
 
@@ -685,7 +697,7 @@ function apiBase(){
   if(isApk()) return 'https://the-all-rounders-server.onrender.com';
   return '';
 }
-window.__TarBuild='b-20261223-143';
+window.__TarBuild='b-20261223-144';
 /* APK auto-update: bundled page pehle khulta hai (instant, offline-ready).
    Server par naya build ho toh naya page server se laakar isi jagah laga deta hai — reinstall nahi padta. */
 (function tarAutoUpdate(){
@@ -1221,8 +1233,7 @@ async function toggleCam(){
 async function toggleScreen(){
   // APK (WebView): getDisplayMedia unsupported hai -> native screen recorder fallback
   if(window.TarScreen&&!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia)){
-    if(S.recScreen){ try{TarScreen.stopRecord();}catch(e){} }
-    else{ try{TarScreen.startRecord();}catch(e){ toast('🖥 Screen recording start nahi hua: '+e.message,'red'); } }
+    toast('🖥 Phone par live screen share is app mein nahi chalta — recording/save ke liye 🎬 Clip use karo. Live share browser/PC par milega.','amber');
     return;
   }
   if(S.sharing){
@@ -1231,13 +1242,13 @@ async function toggleScreen(){
     refreshControls(); renderStage(); sendPresence(); toast('🖥 Screen share stopped'); return;
   }
   if(!S.joined){toast('Join the room first.','amber');return;}
+  if(window.TarScreen&&_nativeClip){ try{TarScreen.stopRecord();}catch(e){} try{stopVoiceMix();}catch(e){} _nativeClip=false; try{setClipBtn(false);}catch(e){} toast('🎬 Clip band (save ho gaya) — ab screen share shuru…'); }
   try{
     screenStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:60}},audio:false});
     screenStream.getVideoTracks()[0].addEventListener('ended',()=>toggleScreen());
     S.sharing=true; await replaceVideoTrack(screenStream.getVideoTracks()[0],'screen');
   }catch(e){
-    if(window.TarScreen){ try{TarScreen.startRecord(); return;}catch(_){} }
-    toast('🖥 Screen picker cancelled/blocked. On phones, screen share may be limited by the browser.','amber'); return;
+    toast('🖥 Screen share cancel/blocked — picker mein app/screen select karke allow karo. Recording ke liye 🎬 Clip hai (save wahin hota hai).','amber'); return;
   }
   refreshControls(); renderStage(); sendPresence();
   toast('🖥 Sharing screen to squad — perfect for map plans!','green');
@@ -1533,6 +1544,7 @@ function toggleClip(){
   // APK: Clip = SCREEN recording (video + tumhari awaaz + game sound) + alag voice-mix file (saari awaazein)
   if(window.TarScreen){
     if(_nativeClip){ _nativeClip=false; setClipBtn(false); try{TarScreen.stopRecord();}catch(e){} stopVoiceMix(); return; }
+    if(S.sharing){ S.sharing=false; if(screenStream){ try{screenStream.getTracks().forEach(function(t){t.stop();});}catch(e){} screenStream=null; } try{replaceVideoTrack(null,'screen');}catch(e){} refreshControls(); renderStage(); sendPresence(); toast('🖥 Live share band — Clip recording shuru…'); }
     _nativeClip=true; setClipBtn(true);
     try{ TarScreen.startRecord(); }catch(e){ _nativeClip=false; setClipBtn(false); toast('🖥 Screen clip start nahi hua: '+e.message,'red'); return; }
     startVoiceMix();
@@ -2711,6 +2723,7 @@ function googleLogout(){
     }catch(e){}
   }
   window.__mtgUpd=upd;
+  try{ var _hideSplash=function(){ var sp=document.getElementById('tarSplash'); if(sp&&!sp.classList.contains('gone')){ sp.classList.add('gone'); setTimeout(function(){ try{sp.remove();}catch(e){} },650); } }; if(document.readyState==='complete')setTimeout(_hideSplash,450); else window.addEventListener('load',function(){ setTimeout(_hideSplash,450); }); setTimeout(_hideSplash,3000); }catch(e){}
   try{ var _mt=$('musicNowTitle'), _nh=$('npHead'); if(_mt&&_nh){ var _snp=function(){ var t=(_mt.textContent||'').trim(); _nh.textContent=t?(t.length>22?t.slice(0,22)+'…':t)+' 🎵':''; }; _snp(); new MutationObserver(_snp).observe(_mt,{childList:true,characterData:true,subtree:true}); } }catch(e){}
   /* room chips */
   try{

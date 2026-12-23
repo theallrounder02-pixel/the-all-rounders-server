@@ -672,6 +672,26 @@ function apiBase(){
   if(isApk()) return 'https://the-all-rounders-server.onrender.com';
   return '';
 }
+window.__TarBuild='b-20261223-138';
+/* APK auto-update: bundled page pehle khulta hai (instant, offline-ready).
+   Server par naya build ho toh naya page server se laakar isi jagah laga deta hai — reinstall nahi padta. */
+(function tarAutoUpdate(){
+  try{
+    if(!isApk())return;
+    if(location.hostname!=='127.0.0.1')return;
+    fetch(apiBase()+'/api/version',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(j){
+      if(!j||!j.build||j.build===window.__TarBuild)return;
+      if(typeof S!=='undefined'&&S.joined)return;
+      fetch(apiBase()+'/index.html?u='+encodeURIComponent(j.build)).then(function(r){return r.ok?r.text():null;}).then(function(html){
+        if(!html)return;
+        if(typeof S!=='undefined'&&S.joined)return;
+        document.open('text/html','replace');
+        document.write(html);
+        document.close();
+      }).catch(function(){});
+    }).catch(function(){});
+  }catch(e){}
+})();
 function saveServerUrlFromInput(){
   const el=$('serverUrl'); if(!el)return;
   const v=el.value.trim().replace(/\/+$/,'');

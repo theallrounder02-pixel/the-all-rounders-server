@@ -146,6 +146,18 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         path = u.path
 
+        if path == "/api/version":
+            build = ""
+            try:
+                import re as _re
+                _txt = (ROOT / "index.html").read_text(encoding="utf-8", errors="replace")[:300000]
+                _m = _re.search(r"__TarBuild\s*=\s*'([^']+)'", _txt)
+                if _m:
+                    build = _m.group(1)
+            except Exception:
+                pass
+            return self.send_json({"build": build, "app": "THE ALL ROUNDERS"})
+
         if path == "/api/health":
             with lock:
                 n = sum(len(r["peers"]) for r in rooms.values())
@@ -211,6 +223,7 @@ class H(BaseHTTPRequestHandler):
                  else "text/plain; charset=utf-8")
         self.send_response(200)
         self.send_header("Content-Type", ctype)
+        self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()

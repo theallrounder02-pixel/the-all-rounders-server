@@ -8,6 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&display=swap');
 :root{
   --bg:#0b0d12; --panel:#11141d; --panel2:#161b28; --panel3:#1d2334; --line:#252c40; --line2:#333d59;
   --text:#f2f4ff; --muted:#9aa5c4; --faint:#687393;
@@ -445,46 +446,64 @@ body.captain .cap-only{display:inline-flex!important;gap:6px;margin-left:auto}
 
     <!-- STAGE -->
     <section class="view show stage-lobby" id="view-stage">
-      <div class="join-banner" id="joinBanner"><img src="logo.png" alt="" style="width:54px;height:54px;border-radius:14px;object-fit:contain;float:left;margin:2px 13px 2px 0">
-        <h2>🔥 Join <span>THE ALL ROUNDERS</span> voice room</h2>
-        <p class="jb-sub">Real multiplayer voice — your squad joins from their own phones/PCs with the same room code or invite link. Set your name &amp; Free Fire role, tap join, allow mic. BOOYAH! 🏆</p>
-        <div class="jb-grid">
-          <div><label>Your name</label><input class="f-in" id="playerName" placeholder="e.g. Rohit" maxlength="24"></div>
-          <div style="display:none"><label>FF Role</label>
-            <select class="f-in" id="roleSelect">
-              <option>Captain / IGL</option><option>Rusher</option><option>Sniper</option><option>Support</option><option>Coach</option><option>Spectator</option><option>Member</option>
-            </select></div>
-          <div><label>Room code</label><input class="f-in" id="roomCode" value="ALLROUNDERS" maxlength="24" style="text-transform:uppercase;font-weight:900;letter-spacing:1px"></div>
-          <div class="roomchips"><button type="button" class="rchip sel" data-room="ALLROUNDERS"># ALLROUNDERS</button><button type="button" class="rchip" data-room="TEAM-MEETING"># TEAM MEETING</button></div>
-          <button class="btn-join" id="btnJoinMain" onclick="joinFromBanner(false)">🎙 JOIN THE SQUAD VC →</button>
-          <button class="btn-ghost" onclick="joinFromBanner(true)">👁 Listen only</button>
+      <div class="join-banner lf-banner" id="joinBanner">
+        <div class="lf-top lf-anim">
+          <div class="medv" style="width:48px;height:48px"><div class="in"><img src="logo.png" alt=""></div></div>
+          <div class="glassv lf-online monov"><span class="on-dotv">●</span> <span id="lobbyOnline">ONLINE</span></div>
         </div>
-        <div class="google-row">
-          <div id="googleBtnWrap"><button class="btn-ghost" onclick="initGoogle(true)">🔐 Google se Login</button></div>
-          <div class="google-status" id="googleStatus">Guest mode — apna naam likho aur Join karo, ya Google se login karo (naam auto-set hoga).</div>
-          <button class="btn-ghost" id="btnGoogleLogout" style="display:none;padding:8px 12px" onclick="googleLogout()">Logout</button>
+        <div class="lf-spacer"></div>
+        <div class="lf-anim" style="animation-delay:.15s">
+          <div class="lf-title">THE ALL<br>ROUNDERS</div>
+          <div class="lf-rule"></div>
+          <div class="monov lf-slogan">EXCLUSIVE TEAM VC APP</div>
         </div>
-        <input class="f-in" id="googleClientIdInput" style="margin-top:9px" placeholder="⚙️ Captain setup (ek baar): Google Client ID yahan paste karo — .apps.googleusercontent.com se khatam hota hai">
-        <div class="jb-row2">
-          <div class="invite-box" title="APK mode: apka squad server URL yahan ek baar daalo — app yaad rakhega. Browser me isko khaali chhodo."><input id="serverUrl" placeholder="🌐 Squad server URL (APK/hosted) — e.g. https://the-all-rounders-server.onrender.com"></div>
-          <div class="invite-box"><input id="inviteLink" readonly value="Invite link appears here after joining"><button class="btn-ghost" onclick="copyInvite()">Copy Link</button></div>
-          <button class="btn-ghost" id="btnBots" onclick="toggleBots()" title="Local practice teammates on this device only">🤖 Practice bots: OFF</button>
+        <div class="glassv lf-card lf-anim" style="animation-delay:.3s">
+          <div class="lf-namerow"><span style="font-size:16px">👤</span><input id="playerName" placeholder="Your name… e.g. Rohit" maxlength="24" autocomplete="off"><span class="monov lf-saved">SAVED</span></div>
+          <div class="roomchips lf-chips"><button type="button" class="rchip sel" data-room="ALLROUNDERS">🏠 # ALLROUNDERS</button><button type="button" class="rchip" data-room="TEAM-MEETING">🎯 # TEAM MEETING</button></div>
+          <button class="btn-join joinbtnv" id="btnJoinMain" onclick="joinFromBanner(false)">🎙 JOIN THE SQUAD VC →</button>
+          <div class="lf-subrow">
+            <button type="button" class="lf-ghost" onclick="joinFromBanner(true)">👁 Listen only</button>
+            <span id="googleBtnWrap" style="flex:1;display:flex"><button type="button" class="lf-ghost" style="flex:1" onclick="initGoogle(true)">🔐 Google Login</button></span>
+          </div>
+          <button type="button" class="lf-more-btn" id="btnMoreOpts" onclick="var m=document.getElementById('moreOpts'); if(m){ m.style.display=(m.style.display==='none'||m.style.display==='')?'flex':'none'; this.textContent=(m.style.display==='flex')?'⚙ FEWER OPTIONS':'⚙ MORE OPTIONS'; }">⚙ MORE OPTIONS</button>
+          <div class="lf-more" id="moreOpts" style="display:none">
+            <div><label>Room code (custom bhi chalega)</label><input class="f-in" id="roomCode" value="ALLROUNDERS" maxlength="24" style="text-transform:uppercase;font-weight:900;letter-spacing:1px;width:100%"></div>
+            <div style="display:none"><label>FF Role</label><select class="f-in" id="roleSelect"><option>Captain / IGL</option><option>Rusher</option><option>Sniper</option><option>Support</option><option>Coach</option><option>Spectator</option><option>Member</option></select></div>
+            <div class="google-status" id="googleStatus" style="font-size:11px;color:#B8B09A;line-height:1.5">Guest mode — apna naam likho aur Join karo, ya Google se login karo (naam auto-set hoga).</div>
+            <button type="button" class="btn-ghost lf-ghost" id="btnGoogleLogout" style="display:none" onclick="googleLogout()">Logout</button>
+            <div><label>Captain setup (ek baar)</label><input class="f-in" id="googleClientIdInput" style="width:100%" placeholder="⚙️ Google Client ID yahan paste karo — .apps.googleusercontent.com se khatam hota hai"></div>
+            <div><label>Squad server URL (APK mode)</label><input class="f-in" id="serverUrl" style="width:100%" placeholder="🌐 e.g. https://the-all-rounders-server.onrender.com"></div>
+            <div style="display:flex;gap:8px;align-items:center"><input class="f-in" id="inviteLink" readonly value="Invite link appears here after joining" style="flex:1;min-width:0"><button type="button" class="lf-ghost" style="flex:none;padding:9px 12px" onclick="copyInvite()">Copy Link</button></div>
+            <button type="button" class="btn-ghost lf-ghost" id="btnBots" onclick="toggleBots()" title="Local practice teammates on this device only">🤖 Practice bots: OFF</button>
+            <p class="jb-note" id="serverHint" style="font-size:11px;color:#9A958A;line-height:1.5">📡 Real server = <b>online</b> when the pill above is green. Mic needs Chrome + HTTPS or localhost. Apne Wi-Fi par <b>python3 server.py</b> chalao — details README mein.</p>
+          </div>
         </div>
-        <p class="jb-note" id="serverHint">📡 Real server = <b>online</b> when the pill above is green. Mic needs Chrome + HTTPS or localhost (the Arena live-preview link is HTTPS ✅). On your own Wi-Fi/hotspot run <b>python3 server.py</b> — full steps in README.</p>
+        <div class="monov lf-foot lf-anim" style="animation-delay:.45s">👑 CAPTAIN AUTO VIA GOOGLE LOGIN</div>
       </div>
 
-      <div class="connected-bar" id="connectedBar">
-        <span style="color:#7ef0bb">● LIVE</span><span>Room</span><span class="code" id="connectedCode">ALLROUNDERS</span>
-        <span id="connectedInfo"></span>
-        <button class="mini-btn" style="flex:none;padding:7px 12px;margin-left:auto" onclick="copyInvite()">🔗 Copy invite</button>
-        <button class="mini-btn" style="flex:none;padding:7px 12px" onclick="leaveRoom(false)">Leave</button>
+      <div class="connected-bar vcpill" id="connectedBar">
+        <div class="medv" style="width:32px;height:32px"><div class="in"><img src="logo.png" alt=""></div></div>
+        <div class="vc-titlewrap">
+          <h2 id="roomTitle" class="vc-title"># ALLROUNDERS</h2>
+          <div id="roomDesc" class="vc-sub">● 1 online</div>
+        </div>
+        <div class="mini-eqv"><i style="height:5px"></i><i style="height:11px;animation-delay:.15s"></i><i style="height:8px;animation-delay:.3s"></i></div>
+        <span id="npHead"></span>
+        <button type="button" class="mini-btn vc-copy" onclick="copyInvite()" title="Copy invite link">🔗</button>
+        <span id="connectedCode" class="vh">ALLROUNDERS</span><span id="connectedInfo" class="vh"></span>
+        <button type="button" class="mini-btn" style="display:none" onclick="leaveRoom(false)">Leave</button>
       </div>
 
       <div class="stage-wrap">
-        <div class="room-head">
-          <h2 id="roomTitle">🚩 Bermuda Lobby</h2>
-          <p id="roomDesc">Waiting for squad… share the invite link.</p>
-          <div class="badges" id="roomBadges"></div>
+        <div class="badges vc-badges" id="roomBadges"></div>
+        <div id="featSpeaker" class="featv" style="display:none">
+          <div class="feat-discwrap">
+            <span class="spkringv"></span><span class="spkringv d2v"></span>
+            <div class="dpv on"><div class="discv"><span class="ltv" id="featInit">RK</span></div></div>
+          </div>
+          <div class="feat-namev" id="featName">—</div>
+          <div class="monov feat-spkv">● SPEAKING</div>
+          <div class="wf-bigv" id="featWave"></div>
         </div>
         <div class="stage" id="stageGrid"></div>
         <div class="quickrow" id="quickRow"></div>
@@ -492,15 +511,17 @@ body.captain .cap-only{display:inline-flex!important;gap:6px;margin-left:auto}
 
             <div id="meetBar">📋 <span><b>TEAM MEETING</b> — pointers meeting end par har phone par PDF banegi 📄</span></div>
       <div id="capPanel">
-        <div class="cp-head">👑 CAPTAIN PANEL <span style="color:#b7a67e;font-weight:600;font-size:11px">· sirf Team Meeting room</span></div>
-        <div class="cp-sub">Pointers likhte jao (ek line = ek pointer). Complete hone par SEND karo — meeting khatam hote hi sabko PDF auto-download hogi.</div>
-        <textarea id="capPointers" rows="3" placeholder="Pointers likho…&#10;1. Drop: Pochinki"></textarea>
+        <div class="monov cp-topv">👑 CAPTAIN ONLY PANEL</div>
+        <div class="cp-topsubv">Ye options sirf aapko dikhenge</div>
+        <div class="cp-head">👑 Captain Panel<span class="cp-onlyv monov">ONLY YOU</span></div>
+        <div class="cp-sub">Meeting pointers (brief likho) — ek line = ek pointer. Complete hone par SEND karo, meeting end par sabko PDF auto-download hogi 📄</div>
+        <textarea id="capPointers" rows="3" placeholder="Pointers likho…&#10;• Drop: Pochinki north cliff&#10;• Rush mid — loot ke baad"></textarea>
         <div class="cp-row">
-          <button class="cp-btn" id="btnSendPtr">📄 POINTERS SEND KARO</button>
+          <button class="cp-btn" id="btnSendPtr">📄 PDF BHEJO</button>
           <button class="cp-btn rec" id="btnRec">🎙 RECORDING START</button>
         </div>
-        <div id="recStatus"></div>
-        <button class="cp-clear" id="btnClearChat">🗑 Chat clear karo (sabke liye)</button>
+        <div id="recStatus" class="cp-recv"></div>
+        <div class="cp-botrowv"><span>Meeting end par saare players ko PDF milegi 📄</span><button class="cp-clear" id="btnClearChat">🗑 Chat clear karo</button></div>
       </div>
 
       <div class="dock"><div class="dock-inner">
@@ -514,7 +535,7 @@ body.captain .cap-only{display:inline-flex!important;gap:6px;margin-left:auto}
           <div class="ctrl"><button id="btnNoise" class="on" onclick="quickToggleNoise()" title="AI noise cancellation">🔇</button><span>AI Noise</span></div>
           <div class="ctrl"><button id="btnClip" onclick="toggleClip()" title="Screen clip record karo — tap again to save">🎬</button><span id="clipLbl">Clip</span></div>
           <div class="ctrl"><button id="btnMusic" onclick="toggleMusicPanel(true)" title="Music library — gaane sabke saath suno">🎵</button><span>Music</span></div>
-          <div class="ctrl"><button onclick="leaveRoom(false)" title="Leave room" style="background:#3b0f1d;border-color:#7f1d3a;color:#ff8fa3">📞</button><span>Leave</span></div>
+          <div class="ctrl"><button onclick="leaveRoom(false)" title="Leave room" style="background:rgba(225,29,46,.92);border-color:transparent;color:#fff">📞</button><span>Leave</span></div>
         </div>
         <div id="notifBanner" style="display:none;align-items:center;gap:8px;background:var(--panel2);border:1px solid #b3541e;border-radius:12px;padding:8px 12px;margin-bottom:8px"><span style="font-size:11px;flex:1">🔔 Notification <b>band</b> hai — iske bina notification bar mein Mute/Deafen controls nahi dikhenge.</span><button class="mini-btn" style="flex:none" onclick="if(window.TarNotif&&TarNotif.requestNotif)TarNotif.requestNotif()">Allow karo</button></div>
         <div id="musicBar" style="display:none;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--gold);border-radius:12px;padding:8px 12px;margin-bottom:8px"><span style="font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="musicNowTitle"></span><button class="mini-btn" onclick="toggleMusicPanel(true)">🎵</button></div>
@@ -650,7 +671,7 @@ let S={
   muted:false, deafened:false, ptt:false, pttHeld:false,
   camOn:false, sharing:false, listenOnly:false,
   noise:true, echo:true, agc:true, lowLatency:true,
-  gate:-50, ai:80, sens:70, monitor:0,
+  gate:-42, ai:80, sens:70, monitor:0,
   messages:{general:[],calls:[],memes:[]}, unread:{},
   lastSignalRtt:null, lastVoiceRtt:null, sparks:[],
   botsOn:false,
@@ -672,7 +693,7 @@ function apiBase(){
   if(isApk()) return 'https://the-all-rounders-server.onrender.com';
   return '';
 }
-window.__TarBuild='b-20261223-139';
+window.__TarBuild='b-20261223-142';
 /* APK auto-update: bundled page pehle khulta hai (instant, offline-ready).
    Server par naya build ho toh naya page server se laakar isi jagah laga deta hai — reinstall nahi padta. */
 (function tarAutoUpdate(){
@@ -1039,13 +1060,14 @@ async function startMicStream(){
     if(actx){try{await actx.close()}catch(e){}}
     actx=new AC({latencyHint:S.lowLatency?'interactive':'balanced'});
     const src=actx.createMediaStreamSource(micRawStream);
+    const hp=actx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=90; hp.Q.value=0.7;
     rawAnalyser=actx.createAnalyser(); rawAnalyser.fftSize=256;
     gateGain=actx.createGain(); gateGain.gain.value=1;
     const comp=actx.createDynamicsCompressor(); comp.threshold.value=-24; comp.ratio.value=6; comp.attack.value=0.003; comp.release.value=0.18;
     cleanAnalyser=actx.createAnalyser(); cleanAnalyser.fftSize=256;
     const dest=actx.createMediaStreamDestination();
     monitorGain=actx.createGain(); monitorGain.gain.value=S.monitor/100;
-    src.connect(rawAnalyser); rawAnalyser.connect(gateGain); gateGain.connect(cleanAnalyser); cleanAnalyser.connect(comp); comp.connect(dest); comp.connect(monitorGain); monitorGain.connect(actx.destination);
+    src.connect(hp); hp.connect(rawAnalyser); rawAnalyser.connect(gateGain); gateGain.connect(cleanAnalyser); cleanAnalyser.connect(comp); comp.connect(dest); comp.connect(monitorGain); monitorGain.connect(actx.destination);
     micStreamOut=dest.stream; micTrack=dest.stream.getAudioTracks()[0];
     try{ if(actx.state==='suspended') await actx.resume(); }catch(e){}
   }catch(e){
@@ -1067,15 +1089,24 @@ function startMeterLoop(){
       let s=0; for(let i=0;i<a.length;i++){const v=(a[i]-128)/128;s+=v*v}
       const rms=Math.sqrt(s/a.length);
       rawDb=rms>0?Math.max(-72,Math.round(20*Math.log10(rms))):-72;
-      const passes=rawDb>S.gate;
+      const effGate=S.noise?Math.max(S.gate,-44):-72;
+      const _now=performance.now();
+      if(rawDb>effGate){ _gateOpen=true; _gateLastUp=_now; }
+      else if(_gateOpen&&rawDb<effGate-7&&_now-_gateLastUp>140){ _gateOpen=false; }
+      const passes=_gateOpen;
       cleanDb=effectiveMicOn()&&passes?Math.max(-72,rawDb-(100-S.ai)*0.2):-72;
-      if(gateGain&&actx) gateGain.gain.setTargetAtTime(passes&&permittedToTalk()?1:0.03,actx.currentTime,0.015);
+      if(gateGain&&actx){
+        const floor=S.noise?Math.max(0.015,0.12-(S.ai/100)*0.10):1;
+        const open=!S.noise||(passes&&permittedToTalk());
+        gateGain.gain.setTargetAtTime(open?1:floor,actx.currentTime,open?0.008:0.06);
+      }
       drawWave(a,true);
     }
     drawMeters();
     requestAnimationFrame(tick);
   }; tick();
 }
+let _gateOpen=false,_gateLastUp=0;
 let _demoT=null;
 function startDemoSim(){
   demoMode=true; if(_demoT)return;
@@ -1136,6 +1167,16 @@ setInterval(()=>{
       if(a){ let v=p.localMute?0:(p.vol??85)/100; if(S.meta.priority&&privSpeaking&&!PRIV.includes(p.role)&&!p.speaking) v*=0.35; a.volume=Math.max(0,Math.min(1,v)); }
     }
   }
+  try{
+    const fs=document.getElementById('featSpeaker');
+    if(fs){
+      if(!fs.dataset.built){ fs.dataset.built='1'; const w=document.getElementById('featWave'); if(w){ let bh=''; for(let i=0;i<33;i++){ const hh=8+Math.floor(Math.random()*70); bh+='<i style="height:'+hh+'px;animation-delay:'+((i*0.09)%1).toFixed(2)+'s;animation-duration:'+(0.78+(i%6)*0.09).toFixed(2)+'s"></i>'; } w.innerHTML=bh; } }
+      let act=null;
+      for(const p of S.peers.values()){ const mt=p.id===S.me.id?!effectiveMicOn():(p.localMute||p.role==='Spectator'||(S.meta.captainOnly&&!PRIV.includes(p.role))); if(p.speaking&&!mt){ act=p; break; } }
+      if(act){ fs.style.display=''; const ini=((act.name||'?').trim().split(/\s+/).map(function(w2){return w2[0];}).slice(0,2).join('').toUpperCase())||'?'; const fi=document.getElementById('featInit'); if(fi)fi.textContent=ini; const fn=document.getElementById('featName'); if(fn)fn.textContent=act.name+(act.id===S.me.id?' (You)':''); }
+      else fs.style.display='none';
+    }
+  }catch(e){}
   renderBadges();
 },130);
 setInterval(async()=>{
@@ -1239,7 +1280,7 @@ function updateMicUI(){
 function toggleMute(){ S.muted=!S.muted; if(S.muted)S.deafened=false; refreshControls(); renderStage(); sendPresence(); toast(S.muted?'🔇 Muted — squad can\'t hear you':'🎙 Mic open — squad hears you'); }
 function toggleDeafen(){ S.deafened=!S.deafened; if(S.deafened)S.muted=false; refreshControls(); renderStage(); toast(S.deafened?'🎧 Deafened':'🎧 Deafen off'); }
 function togglePTT(){ S.ptt=!S.ptt; if(!S.ptt)S.pttHeld=false; refreshControls(); renderQuick(); toast(S.ptt?'🎤 Push-to-Talk ON — hold SPACE / PTT button':'🎤 Open mic mode','fire'); }
-function quickToggleNoise(){ S.noise=!S.noise; refreshControls(); renderToggles(); renderQuick(); toast(S.noise?'🔇 AI Noise ON (applies fully on next Join/Mic test)':'🔇 AI Noise OFF'); }
+function quickToggleNoise(){ S.noise=!S.noise; refreshControls(); renderToggles(); renderQuick(); toast(S.noise?'🔇 AI Noise ON — background awaaz ab gate hogi':'🔇 AI Noise OFF — raw awaaz'); }
 function togglePriority(){ S.meta.priority=!S.meta.priority; renderControlButtons(); renderQuick(); toast(S.meta.priority?'⭐ Priority Speaker ON — IGL ducks the room':'⭐ Priority Speaker OFF','fire'); }
 
 /* server-synced match controls */
@@ -1289,7 +1330,7 @@ async function switchVoiceChannel(id){
   if(S.activeVoice===id)return;
   S.activeVoice=id;
   const ch=voiceChans.find(v=>v.id===id);
-  $('roomTitle').textContent=ch.icon+' '+ch.name; $('roomDesc').textContent=ch.desc;
+  $('roomTitle').textContent='# '+ch.name; var _od=$('roomDesc'); if(_od)_od.textContent=S.joined?('● '+((S.peers?S.peers.size:0)+1)+' online'):ch.desc;
   closeSide();
   if(S.joined){
     const base=baseFromRoom(S.room,S.activeVoice);
@@ -1343,6 +1384,7 @@ function renderStage(){
   if(S.joined&&peers.length<=1&&!S.botsOn)
     html+=`<div class="tile wait-tile">⏳ Waiting for squad…<br>Send the invite link 🔗<br><span style="font-size:11px">Room: <b style="color:var(--gold)">${escapeHtml(S.room)}</b></span></div><div class="tile wait-tile">👥 Teammates appear here live<br>as they join</div>`;
   g.innerHTML=html;
+  try{ var _rd=$('roomDesc'); if(_rd&&S.joined)_rd.textContent='● '+(S.peers.size+1)+' online'; var _lo2=$('lobbyOnline'); if(_lo2)_lo2.textContent=S.joined?((S.peers.size+1)+' ONLINE'):'ONLINE'; }catch(e){}
   // attach media
   const attach=(sel,stream,mirror)=>{const v=g.querySelector(sel); if(v&&stream){v.srcObject=stream; v.muted=!!mirror;}};
   if(S.camOn&&camStream) attach('[data-cam="self"]',camStream,true);
@@ -1406,7 +1448,7 @@ function renderChat(){
     const isSelf=m.u===S.me.id;
     const nm=isSelf?S.me.name:(m.name||(S.peers.get(m.u)||{}).name||'Player');
     const role=isSelf?S.me.role:(m.role||(S.peers.get(m.u)||{}).role||'Player');
-    return `<div class="msg"><div class="avatar" style="background:${avColor(m.u+nm)}">${escapeHtml(initials(nm))}</div><div><div class="msg-head"><b>${escapeHtml(nm)}</b><span class="tag">${escapeHtml(role.toUpperCase())}</span><time>${m.time}</time></div><p>${escapeHtml(m.t)}</p></div></div>`;
+    return `<div class="msg${isSelf?' me':''}"><div class="avatar" style="background:${avColor(m.u+nm)}">${escapeHtml(initials(nm))}</div><div><div class="msg-head"><b>${escapeHtml(nm)}</b><span class="tag">${escapeHtml(role.toUpperCase())}</span><time>${m.time}</time></div><p>${escapeHtml(m.t)}</p></div></div>`;
   }).join(''):'<p style="color:var(--faint);padding:6px 8px">No messages yet — say hello squad! 👋</p>');
   const sc=$('chatMessages'); sc.scrollTop=sc.scrollHeight;
 }
@@ -1791,7 +1833,7 @@ function googleLogout(){
     // detect channel suffix
     const rm=q.get('room').toUpperCase();
     for(const c of voiceChans){ if(c.id!=='lobby'&&rm.endsWith('-'+c.id.toUpperCase())){S.activeVoice=c.id;} }
-    const ch=voiceChans.find(v=>v.id===S.activeVoice); $('roomTitle').textContent=ch.icon+' '+ch.name; $('roomDesc').textContent=ch.desc;
+    const ch=voiceChans.find(v=>v.id===S.activeVoice); $('roomTitle').textContent='# '+ch.name; var _od=$('roomDesc'); if(_od)_od.textContent=S.joined?('● '+((S.peers?S.peers.size:0)+1)+' online'):ch.desc;
   }
   if(saved.name)$('playerName').value=saved.name;
   if(saved.role)$('roleSelect').value=saved.role;
@@ -2429,20 +2471,45 @@ function googleLogout(){
     }
     return attempt(0);
   }
+  function fetchItunes(q){
+    var url="https://itunes.apple.com/search?term="+encodeURIComponent(q)+"&media=music&entity=song&limit=16&country=IN";
+    return fetch(url).then(function(r){ if(!r.ok)throw 0; return r.json(); }).then(function(j){
+      var arr=(j.results||[]).filter(function(x){return x&&x.previewUrl;});
+      if(!arr.length)throw 0;
+      return arr.map(function(x){ return {title:String(x.trackName||'Unknown'),artist:String(x.artistName||'')+' (30s preview)',kind:'saavn',ref:String(x.previewUrl)}; });
+    });
+  }
+  function fetchServerMusic(q){
+    return fetch(apiBase()+'/api/music/search?q='+encodeURIComponent(q)).then(function(r){ if(!r.ok)throw 0; return r.json(); }).then(function(j){
+      var arr=((j&&j.songs)||[]).filter(function(x){return x&&x.url;});
+      if(!arr.length)throw 0;
+      return arr.map(function(x){ return {title:String(x.title||'Unknown'),artist:String(x.artist||''),kind:'saavn',ref:String(x.url)}; });
+    });
+  }
   window.musicSearch=function(){
     var inp=$('musicQuery'); var q=((inp&&inp.value)||'').trim();
     if(!q){ toast2('Gaane ka naam likho','amber'); return; }
     var el=$('musicResults'); if(el)el.innerHTML='<p class="mp-empty">🔍 Dhoondh raha hoon…</p>';
-    fetchSaavn(q).then(function(arr){
-      var items=arr.map(normSong).filter(function(x){return !!x.ref;});
+    function renderItems(items,note){
       window._musicResults=items;
       if(!items.length){ if(el)el.innerHTML='<p class="mp-empty">Kuch nahi mila — dusra naam try karo, ya YouTube link paste karo.</p>'; return; }
-      if(el)el.innerHTML=items.map(function(x,i){
+      if(el)el.innerHTML=(note?'<p class="mp-empty">'+note+'</p>':'')+items.map(function(x,i){
         return '<div class="mp-row"><span class="mp-av">🎵</span><span class="mp-name">'+esc(x.title)+(x.artist?' <span style="color:var(--muted)">· '+esc(x.artist)+'</span>':'')+'</span>'
         +'<button class="mini-btn" onclick="musicPlayIdx('+i+')">▶ Play</button>'
         +'</div>';
       }).join('');
-    }).catch(function(){ if(el)el.innerHTML='<p class="mp-empty">Search abhi down hai — YouTube link paste karke chala sakte ho.</p>'; });
+    }
+    fetchServerMusic(q).then(function(items){
+      renderItems(items,'');
+    }).catch(function(){
+      fetchSaavn(q).then(function(arr){
+        renderItems(arr.map(normSong).filter(function(x){return !!x.ref;}),'');
+      }).catch(function(){
+        fetchItunes(q).then(function(items){
+          renderItems(items,'Full gaane search abhi down hai — ye 30-second previews hain 🎧 Poora gaana chahiye toh YouTube link paste karo.');
+        }).catch(function(){ if(el)el.innerHTML='<p class="mp-empty">Search abhi down hai — YouTube link paste karke chala sakte ho.</p>'; });
+      });
+    });
   };
   window.musicPlayLink=function(){
     var inp=$('musicLinkInput'); var v=((inp&&inp.value)||'').trim();
@@ -2486,6 +2553,113 @@ function googleLogout(){
 .sp-row{display:flex;gap:10px}
 .sp-btn{flex:1;padding:11px;border-radius:11px;font-weight:900;cursor:pointer;border:1px solid rgba(212,175,55,.6);background:#241703;color:#f3d27a}
 .sp-btn.yes{background:linear-gradient(135deg,#b8862f,#e8c568);color:#241703;border:none}
+
+/* ===== v11 FINAL UI port (TarBuild 142) ===== */
+.monov{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:2.2px;text-transform:uppercase}
+.glassv{background:rgba(10,10,14,.62);border:1px solid rgba(241,210,122,.28);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:20px;box-shadow:0 16px 40px rgba(0,0,0,.5)}
+.medv{border-radius:50%;padding:3px;background:conic-gradient(from 210deg,#F1D27A,#8A6D2F,#F1D27A,#B8912E,#F1D27A);box-shadow:0 10px 26px rgba(0,0,0,.6),0 0 18px rgba(212,175,55,.3);flex:none}
+.medv .in{border-radius:50%;overflow:hidden;background:#0A0A0C;width:100%;height:100%}
+.medv img{width:100%;height:100%;object-fit:cover;display:block}
+@keyframes fadeUpv{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes onpulsev{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes wavev{0%,100%{transform:scaleY(.32)}50%{transform:scaleY(1)}}
+@keyframes pingv{0%{transform:scale(1);opacity:.55}100%{transform:scale(1.38);opacity:0}}
+@keyframes shineXv{0%{transform:translateX(-80px)}45%,100%{transform:translateX(380px)}}
+.lf-anim{animation:fadeUpv .85s cubic-bezier(.16,.7,.3,1) both}
+#joinBanner.lf-banner{background:none;border:none;box-shadow:none;padding:0;margin:8px 16px 0;display:flex;flex-direction:column;min-height:min(80dvh,740px)}
+.lf-top{display:flex;align-items:center;margin:8px 2px 0}
+.lf-online{margin-left:auto;border-radius:999px;padding:7px 12px;font-size:10px;font-weight:800;color:#F1D27A}
+.on-dotv{color:#7CF2A0;animation:onpulsev 2.2s ease-in-out infinite}
+.lf-spacer{flex:1;min-height:30px}
+.lf-title{font-family:'Cinzel',Georgia,serif;font-weight:900;font-size:clamp(32px,9.5vw,44px);line-height:1.08;letter-spacing:2px;background:linear-gradient(180deg,#F9E79A 0%,#EAC95C 40%,#B8912E 75%,#8A6D2F 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 12px rgba(0,0,0,.8))}
+.lf-rule{width:56px;height:2px;background:linear-gradient(90deg,#D4AF37,transparent);margin:13px 0 10px}
+.lf-slogan{font-size:9.5px;color:#F1D27A;text-shadow:0 2px 10px #000}
+.lf-card{margin-top:16px;padding:15px 16px}
+.lf-namerow{display:flex;align-items:center;gap:9px;border-bottom:1.5px solid rgba(241,210,122,.4);padding-bottom:11px}
+.lf-namerow input{flex:1;min-width:0;background:transparent;border:none;outline:none;color:#F5F1E6;font-size:13.5px;font-weight:600}
+.lf-namerow input::placeholder{color:#CFC9BC}
+.lf-saved{margin-left:auto;font-size:8px;color:#8A8578;flex:none}
+.lf-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.lf-chips .rchip{flex:1;min-width:128px;padding:8px 12px;border-radius:999px;border:1px solid rgba(241,210,122,.35);background:rgba(10,10,14,.55);color:#E8E2D2;font-size:11px;font-weight:800;letter-spacing:.4px;cursor:pointer}
+.lf-chips .rchip.sel{background:linear-gradient(135deg,#D4AF37,#F1D27A);color:#171205;border-color:transparent}
+#joinBanner .btn-join.joinbtnv{position:relative;overflow:hidden;width:100%;margin-top:10px;background:linear-gradient(135deg,#D4AF37,#F1D27A);color:#171205;text-align:center;font-weight:900;letter-spacing:1.2px;padding:15px;border-radius:999px;font-size:14px;border:none;box-shadow:0 12px 30px rgba(212,175,55,.4);cursor:pointer}
+#joinBanner .btn-join.joinbtnv:after{content:'';position:absolute;top:0;bottom:0;left:0;width:44px;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);animation:shineXv 4.5s ease-in-out infinite;pointer-events:none}
+#joinBanner .btn-join.joinbtnv:active{transform:scale(.97)}
+.lf-subrow{display:flex;gap:8px;margin-top:9px}
+.lf-ghost{flex:1;padding:9px 8px;border-radius:999px;border:1px solid rgba(241,210,122,.35);background:rgba(10,10,14,.5);color:#E8E2D2;font-weight:800;font-size:11px;cursor:pointer}
+.lf-ghost:active{transform:scale(.97)}
+.lf-more-btn{display:block;margin:12px auto 0;background:none;border:none;color:#B8B09A;font-family:ui-monospace,Menlo,monospace;font-size:8.5px;letter-spacing:2px;cursor:pointer;padding:4px 8px}
+.lf-more{margin-top:10px;border-top:1px dashed rgba(241,210,122,.25);padding-top:11px;flex-direction:column;gap:9px}
+.lf-more label{font-size:10px;font-weight:900;letter-spacing:.8px;color:#9A958A;text-transform:uppercase;display:block;margin-bottom:4px}
+.lf-more .f-in{background:rgba(255,255,255,.05);border:1px solid rgba(241,210,122,.3);color:#F5F1E6;width:100%}
+.lf-foot{text-align:center;font-size:8px;color:#B8B09A;margin:11px 0 13px;text-shadow:0 1px 6px #000}
+#connectedBar.vcpill{align-items:center;gap:9px;margin:12px 16px 0;padding:8px 13px;border-radius:999px;background:rgba(10,10,14,.62);border:1px solid rgba(241,210,122,.28);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 16px 40px rgba(0,0,0,.5);flex-wrap:nowrap}
+#connectedBar.vcpill.show{display:flex}
+.vc-titlewrap{flex:1;min-width:0}
+.vc-title{font-size:13px;font-weight:900;letter-spacing:1px;color:#F5F1E6;text-shadow:0 2px 6px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vc-sub{font-size:9.5px;color:#CFC9BC}
+.mini-eqv{display:flex;gap:2px;align-items:flex-end;height:12px;flex:none}
+.mini-eqv i{width:3px;background:#F1D27A;border-radius:2px;animation:wavev .9s ease-in-out infinite;transform-origin:center}
+#npHead{font-size:11px;font-weight:800;color:#F1D27A;max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}
+.vc-copy{flex:none;padding:6px 9px;border-radius:999px;font-size:12px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.vc-badges{margin:8px 18px 0}
+.featv{text-align:center;margin-top:20px}
+.feat-discwrap{position:relative;width:104px;height:104px;margin:0 auto}
+.feat-discwrap .spkringv{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(241,210,122,.65);animation:pingv 2.6s cubic-bezier(.2,.6,.4,1) infinite;pointer-events:none}
+.feat-discwrap .spkringv.d2v{animation-delay:1.3s}
+.dpv{border-radius:50%;padding:2.5px;background:conic-gradient(from 210deg,#F1D27A,#8A6D2F,#F1D27A,#B8912E,#F1D27A);width:104px;height:104px;box-shadow:0 8px 22px rgba(0,0,0,.55),0 0 22px rgba(212,175,55,.45);position:relative;z-index:2}
+.dpv .discv{border-radius:50%;width:100%;height:100%;background:radial-gradient(circle at 35% 28%,#2B2619,#131109 72%);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.dpv .discv:before{content:'';position:absolute;inset:5px;border-radius:50%;border:1px solid rgba(241,210,122,.35)}
+.ltv{font-family:'Cinzel',Georgia,serif;font-weight:900;font-size:35px;letter-spacing:1px;background:linear-gradient(180deg,#F9E79A 0%,#EAC95C 38%,#B8912E 72%,#7A5F22 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 1px rgba(0,0,0,.75))}
+.feat-namev{font-size:23px;font-weight:900;margin-top:16px;letter-spacing:1px;text-shadow:0 3px 14px #000;color:#F5F1E6}
+.feat-spkv{color:#F1D27A;font-size:9px;margin-top:3px;text-shadow:0 2px 8px #000}
+.wf-bigv{display:flex;align-items:center;gap:3px;justify-content:center;height:104px;margin-top:14px}
+.wf-bigv i{width:4px;border-radius:3px;background:linear-gradient(180deg,#F7E08B,#D4AF37 60%,#8A6D2F);transform-origin:center;animation:wavev 1.05s ease-in-out infinite;box-shadow:0 0 7px rgba(212,175,55,.4)}
+#stageGrid{display:flex;flex-wrap:wrap;gap:18px 14px;justify-content:center;margin-top:16px}
+#stageGrid .tile:not(.screen-tile):not(.wait-tile){background:transparent;border:none;box-shadow:none;aspect-ratio:auto;min-height:0;flex-direction:column;gap:7px;padding:2px;overflow:visible}
+#stageGrid .tile:not(.screen-tile) .big-av{width:64px;height:64px;background:radial-gradient(circle at 35% 28%,#2B2619,#131109 72%);border:2px solid #8A6D2F;color:#EAC95C;font-family:'Cinzel',Georgia,serif;font-weight:900;font-size:19px;box-shadow:inset 0 0 0 3px rgba(19,17,9,.9),inset 0 0 0 4px rgba(241,210,122,.35),0 8px 22px rgba(0,0,0,.55)}
+#stageGrid .tile.speaking .big-av{box-shadow:inset 0 0 0 3px rgba(19,17,9,.9),inset 0 0 0 4px rgba(241,210,122,.35),0 0 0 2px rgba(241,210,122,.25),0 0 24px rgba(212,175,55,.8)}
+#stageGrid .tile:not(.screen-tile) video{position:static;width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid #8A6D2F}
+#stageGrid .tile:not(.screen-tile) .cam-fake{position:static;background:none}
+#stageGrid .tile-ping{display:none}
+#stageGrid .tile-tag{position:static;background:none;flex-direction:column;align-items:center;text-align:center;gap:2px;max-width:118px;font-size:10.5px;font-weight:800;letter-spacing:1.4px;color:#EDE6D6;text-transform:uppercase;text-shadow:0 2px 8px #000;padding:0}
+#stageGrid .tile-tag .role{display:block;background:none!important;color:#B8B09A;font-size:7.5px;letter-spacing:1.6px;padding:0;order:2}
+#stageGrid .tile.speaking .tile-tag{border-bottom:2px solid #D4AF37;padding-bottom:2px}
+#stageGrid .tile-mic{position:static;width:auto;height:auto;background:none;font-size:11px}
+#stageGrid .tile.wait-tile{background:rgba(10,10,14,.55);border:1px dashed rgba(241,210,122,.35);border-radius:18px;padding:14px;max-width:240px;color:#CFC9BC}
+#stageGrid .tile.screen-tile{flex:1 0 100%}
+#view-stage .dock-inner{border-radius:30px;background:rgba(10,10,14,.62);border:1px solid rgba(241,210,122,.28);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 16px 40px rgba(0,0,0,.5)}
+#view-stage .ctrl button{width:46px;height:46px;background:rgba(31,31,38,.85);border:1.5px solid rgba(255,255,255,.14);font-size:19px;color:#EDE6D6}
+#view-stage .ctrl button.on{background:linear-gradient(135deg,#D4AF37,#F1D27A);color:#171205;border-color:transparent;box-shadow:0 6px 18px rgba(212,175,55,.5)}
+#view-stage .ctrl span{font-size:8.5px;color:#D8CFAF;letter-spacing:.8px;text-transform:uppercase}
+#view-chat .chat-scroll{gap:8px}
+#view-chat .msg{background:rgba(12,12,17,.68);border:1px solid rgba(255,255,255,.10);backdrop-filter:blur(8px);border-radius:15px 15px 15px 4px;padding:9px 12px;max-width:88%;align-self:flex-start}
+#view-chat .msg .avatar{display:none}
+#view-chat .msg p{color:#EDEDF2;text-shadow:0 1px 4px #000}
+#view-chat .msg-head b{font-size:9.5px;letter-spacing:.6px;font-weight:800}
+#view-chat .msg-head .tag{font-size:8px}
+#view-chat .msg.me{align-self:flex-end;border-radius:15px 15px 4px 15px;background:rgba(212,175,55,.92);border-color:transparent}
+#view-chat .msg.me p{color:#171205;font-weight:700;text-shadow:none}
+#view-chat .msg.me .msg-head b{color:#171205}
+#view-chat .msg.me .msg-head time{color:#5C4A12}
+#meetBar{border-radius:999px;margin:10px 16px;padding:9px 14px;background:rgba(10,10,14,.62);border:1px solid rgba(241,210,122,.35);backdrop-filter:blur(10px)}
+#capPanel{margin:14px 16px 10px;background:rgba(12,12,17,.9);border:1.5px solid rgba(241,210,122,.4);border-radius:26px;padding:18px 16px 16px;backdrop-filter:blur(12px);box-shadow:0 -8px 30px rgba(0,0,0,.5)}
+.cp-topv{text-align:center;font-size:9px;color:#F1D27A;text-shadow:0 2px 10px #000}
+.cp-topsubv{text-align:center;font-size:12px;color:#CFC9BC;margin-top:7px;text-shadow:0 2px 10px #000}
+#capPanel .cp-head{font-size:15px;font-weight:900;color:#F5F1E6;letter-spacing:.2px;margin-top:16px}
+.cp-onlyv{float:right;font-size:8px;color:#171205;background:linear-gradient(135deg,#D4AF37,#F1D27A);padding:5px 9px;border-radius:999px;font-weight:900;letter-spacing:1.5px}
+#capPanel .cp-sub{font-family:ui-monospace,Menlo,monospace;font-size:8.5px;letter-spacing:1.5px;color:#9A958A;margin:15px 0 7px;text-transform:uppercase;line-height:1.6}
+#capPanel #capPointers{width:100%;background:rgba(255,255,255,.05);border:1.5px solid rgba(241,210,122,.35);border-radius:16px;padding:13px 14px;color:#D8D2BE;font-size:12.5px;line-height:1.75;outline:none;resize:vertical;font-family:inherit}
+#capPanel #capPointers:focus{border-color:#F1D27A}
+#capPanel #btnSendPtr{background:linear-gradient(135deg,#D4AF37,#F1D27A);color:#171205;border:none;border-radius:14px;padding:13px 8px}
+#capPanel #btnRec{background:rgba(255,255,255,.06);border:1.5px solid rgba(241,210,122,.4);color:#F5F1E6;border-radius:14px;padding:13px 8px}
+#capPanel #btnRec.on{background:#5c1020;border-color:#e0344f;color:#fff}
+.cp-recv{font-family:ui-monospace,Menlo,monospace;font-size:10px;color:#F1D27A;margin-top:8px;min-height:12px}
+.cp-botrowv{display:flex;align-items:center;margin-top:11px;gap:8px}
+.cp-botrowv>span{font-size:10.5px;color:#9A958A;flex:1}
+#capPanel .cp-clear{margin:0;background:rgba(225,29,46,.12);border:1px solid rgba(255,90,90,.4);color:#FF8A8A;font-size:10.5px;font-weight:800;padding:6px 10px;border-radius:999px;cursor:pointer;text-decoration:none;flex:none}
+
 </style>
 <div id="savePrompt"><div class="sp-card">
 <h3>🎙 Meeting Recording</h3>
@@ -2497,25 +2671,36 @@ function googleLogout(){
   var state={brief:null,pending:null,recOn:false,rec:null,chunks:[],recStart:0,timer:null,recId:null,discard:false};
   function $(id){return document.getElementById(id);}
   function toastM(m,k){ try{ if(window.toast)toast(m,k||'green'); }catch(e){} }
-  function isMeeting(){ try{ return !!(S.joined && S.room==='TEAM-MEETING'); }catch(e){ return false; } }
-  function capOK(){ try{ return !!(window.tarCaptainOn && S.me && PRIV.indexOf(S.me.role||'')>=0); }catch(e){ return false; } }
+  function isMeeting(){ try{ return !!(S.joined && String(S.room||'').replace(/[^A-Z]/g,'')==='TEAMMEETING'); }catch(e){ return false; } }
+  function capOK(){ try{ if(!S.me)return false; var r=((S.peers&&S.peers.get&&S.peers.get(S.me.id))||{}).role||S.me.role||''; return !!(PRIV.indexOf(r)>=0 && (window.tarCaptainOn || r==='Captain / IGL')); }catch(e){ return false; } }
   function fmt(s){ var m=Math.floor(s/60),x=s%60; return (m<10?'0':'')+m+':'+(x<10?'0':'')+x; }
   function stamp(){ var d=new Date(),p=function(n){return (n<10?'0':'')+n;}; return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes()); }
   function upd(){
     try{
+      var meet=isMeeting();
       var vs=$('view-stage');
-      if(vs){ vs.classList.toggle('meeting',isMeeting()); vs.classList.toggle('stage-lobby',!S.joined); }
-      var mb=$('meetBar'); if(mb)mb.style.display=isMeeting()?'flex':'none';
-      var cp=$('capPanel'); if(cp)cp.style.display=(isMeeting()&&capOK())?'block':'none';
+      if(vs){ vs.classList.toggle('meeting',meet); vs.classList.toggle('stage-lobby',!S.joined); }
+      try{ S.activeVoice=meet?'meeting':'lobby'; }catch(e){}
+      try{var _lo=$('lobbyOnline'); if(_lo)_lo.textContent=S.joined?((S.peers.size+1)+' ONLINE'):'ONLINE';}catch(e){}
+      try{
+        var rt=$('roomTitle'), rd=$('roomDesc');
+        if(rt){
+          if(S.joined){ rt.textContent=meet?'# TEAM MEETING':'# ALLROUNDERS'; if(rd&&S.joined){var _oc=1; try{_oc=S.peers.size+1;}catch(e){} rd.textContent='● '+_oc+' online';} }
+          else { var rcv=$('roomCode'); var inMeet=!!(rcv&&String(rcv.value||'').replace(/[^A-Z]/gi,'').toUpperCase()==='TEAMMEETING'); rt.textContent=inMeet?'# TEAM MEETING':'# ALLROUNDERS'; }
+        }
+      }catch(e){}
+      var mb=$('meetBar'); if(mb)mb.style.display=meet?'flex':'none';
+      var cp=$('capPanel'); if(cp)cp.style.display=(meet&&capOK())?'block':'none';
     }catch(e){}
   }
   window.__mtgUpd=upd;
+  try{ var _mt=$('musicNowTitle'), _nh=$('npHead'); if(_mt&&_nh){ var _snp=function(){ var t=(_mt.textContent||'').trim(); _nh.textContent=t?(t.length>22?t.slice(0,22)+'…':t)+' 🎵':''; }; _snp(); new MutationObserver(_snp).observe(_mt,{childList:true,characterData:true,subtree:true}); } }catch(e){}
   /* room chips */
   try{
     var rc=$('roomCode');
     var chips=document.querySelectorAll('.rchip');
     function syncChips(){ var v=rc?String(rc.value||'').toUpperCase():''; chips.forEach(function(c){ c.classList.toggle('sel',c.getAttribute('data-room')===v); }); }
-    chips.forEach(function(c){ c.addEventListener('click',function(){ if(rc){ rc.value=c.getAttribute('data-room'); syncChips(); try{rc.dispatchEvent(new Event('input',{bubbles:true}));}catch(e){} } }); });
+    chips.forEach(function(c){ c.addEventListener('click',function(){ if(rc){ rc.value=c.getAttribute('data-room'); syncChips(); try{S.activeVoice=(c.getAttribute('data-room')==='TEAM-MEETING')?'meeting':'lobby';}catch(e){} try{upd();}catch(e){} try{rc.dispatchEvent(new Event('input',{bubbles:true}));}catch(e){} } }); });
     if(rc)rc.addEventListener('input',syncChips);
     syncChips();
   }catch(e){}
@@ -2577,6 +2762,17 @@ function googleLogout(){
   window.__mtgOnJoin=function(res){
     state.brief=(res&&res.brief&&res.brief.items&&res.brief.items.length)?{items:res.brief.items,title:res.brief.title,ts:res.brief.ts}:null;
     upd();
+    try{
+      if(isMeeting()){
+        if(capOK()){
+          toastM('📋 TEAM MEETING — Captain Panel neeche dock ke upar hai (pointers + recording)');
+          var cp2=$('capPanel');
+          if(cp2)setTimeout(function(){ try{cp2.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){} },350);
+        }else{
+          toastM('📋 TEAM MEETING room — pointers meeting end par PDF banegi');
+        }
+      }
+    }catch(e){}
   };
   window.__mtgChatCleared=function(){
     try{ S.messages={}; if(window.renderChat)renderChat(); }catch(e){}

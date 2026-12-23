@@ -106,6 +106,74 @@ def google_verify(id_token):
     return info
 
 # ---------------------------------------------------------------- handler
+# ---- music search proxy (JioSaavn web API -> full-song URLs) ----
+_music_cache = {}
+
+def _saavn_decrypt(enc):
+    import base64
+    try:
+        raw = base64.b64decode(enc)
+    except Exception:
+        return ""
+    raw = raw[:len(raw) // 8 * 8]
+    if not raw:
+        return ""
+    out = None
+    try:
+        from Crypto.Cipher import DES as _DES
+        out = _DES.new(b"38346591", _DES.MODE_ECB).decrypt(raw)
+    except Exception:
+        try:
+            import subprocess
+            for _args in (["openssl", "enc", "-des-ecb", "-d", "-K", "3338333436353931", "-nopad", "-provider", "legacy", "-provider", "default"],
+                          ["openssl", "enc", "-des-ecb", "-d", "-K", "3338333436353931", "-nopad"]):
+                _p = subprocess.run(_args, input=raw, capture_output=True, timeout=10)
+                if _p.returncode == 0 and _p.stdout:
+                    out = _p.stdout
+                    break
+        except Exception:
+            out = None
+    if not out:
+        return ""
+    try:
+        _pad = out[-1]
+        if 1 <= _pad <= 8:
+            out = out[:-_pad]
+    except Exception:
+        pass
+    return out.decode("utf-8", "replace")
+
+def _saavn_search(query):
+    out = []
+    try:
+        import urllib.parse as _up
+        _url = ("https://www.jiosaavn.com/api.php?__call=search.getResults&n=12&q="
+                + _up.quote(query) + "&_format=json&_marker=0&api_version=4&ctx=web6dot0")
+        _req = urllib.request.Request(_url, headers={
+            "User-Agent": "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36",
+            "Accept": "application/json",
+            "Referer": "https://www.jiosaavn.com/"})
+        with urllib.request.urlopen(_req, timeout=12) as _r:
+            _j = json.loads(_r.read().decode("utf-8", "replace"))
+        _results = _j.get("results") or []
+    except Exception:
+        return out
+    for _x in _results[:10]:
+        try:
+            _mi = _x.get("more_info") or {}
+            _enc = _mi.get("encrypted_media_url") or _x.get("encrypted_media_url") or ""
+            if not _enc:
+                continue
+            _u = _saavn_decrypt(_enc)
+            if _u.startswith("http"):
+                out.append({"title": str(_x.get("title") or "Unknown"),
+                            "artist": str(_mi.get("music") or _mi.get("primary_artists") or ""),
+                            "url": _u,
+                            "dur": _mi.get("duration") or ""})
+        except Exception:
+            continue
+    return out
+
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -145,6 +213,23 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         path = u.path
+
+        if path == "/api/music/search":
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            query = (q.get("q") or "").strip()[:80]
+            if not query:
+                return self.send_json({"songs": []})
+            _key = query.lower()
+            _now = int(time.time())
+            _ent = _music_cache.get(_key)
+            if _ent and _now - _ent[0] < 600:
+                return self.send_json({"songs": _ent[1]})
+            _songs = _saavn_search(query)
+            if _songs:
+                if len(_music_cache) > 60:
+                    _music_cache.clear()
+                _music_cache[_key] = (_now, _songs)
+            return self.send_json({"songs": _songs})
 
         if path == "/api/version":
             build = ""

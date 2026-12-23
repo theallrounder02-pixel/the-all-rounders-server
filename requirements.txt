@@ -1,1 +1,1 @@
-# THE ALL ROUNDERS server uses Python standard library only — nothing to install.
+pycryptodome>=3.19.0

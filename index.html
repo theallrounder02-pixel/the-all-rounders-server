@@ -672,7 +672,7 @@ function apiBase(){
   if(isApk()) return 'https://the-all-rounders-server.onrender.com';
   return '';
 }
-window.__TarBuild='b-20261223-138';
+window.__TarBuild='b-20261223-139';
 /* APK auto-update: bundled page pehle khulta hai (instant, offline-ready).
    Server par naya build ho toh naya page server se laakar isi jagah laga deta hai — reinstall nahi padta. */
 (function tarAutoUpdate(){
@@ -1710,13 +1710,27 @@ async function handleGoogleCredential(resp){
 }
 function tarNativeGoogleLogin(){
   try{
-    if(window.TarGoogleLogin){
-      try{ window.TarGoogleLogin.setServerClientId(getGoogleClientId()); }catch(e){}
+    if(window.TarGoogleLogin && typeof window.TarGoogleLogin.startGoogleLogin==='function'){
+      try{ if(typeof window.TarGoogleLogin.setServerClientId==='function')window.TarGoogleLogin.setServerClientId(getGoogleClientId()); }catch(e){}
       window.TarGoogleLogin.startGoogleLogin();
     }else{
-      toast('📱 Is APK build me native Google login nahi mila — naam likh kar Join karo, ya Chrome me web link se login karo.','amber');
+      // Native bridge is build me available nahi — web GIS login fallback
+      tarWebGoogleLogin();
     }
   }catch(e){ toast('Google login start nahi hua: '+e.message,'red'); }
+}
+function tarWebGoogleLogin(){
+  const cid=getGoogleClientId();
+  if(!cid){ toast('Google Client ID setup baaki hai — Settings me Client ID daalo pehle.','amber'); return; }
+  if(!(window.google&&google.accounts&&google.accounts.id)){
+    toast('Google login load ho raha hai — 2 second baad dobara dabao.','amber');
+    setTimeout(function(){ try{tarWebGoogleLogin();}catch(e){} },1800);
+    return;
+  }
+  try{
+    google.accounts.id.initialize({client_id:cid,callback:handleGoogleCredential,auto_select:false});
+    google.accounts.id.prompt();
+  }catch(e){ toast('Google login fail: '+e.message,'red'); }
 }
 window.onGoogleLoginError=function(msg){
   toast('❌ Google login fail ('+escapeHtml(String(msg||'unknown'))+').<br>Check: Google Cloud me <b>Android client</b> (package gg.allrounders.voice + APK SHA-1) bana hai na?','red');

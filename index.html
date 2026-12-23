@@ -697,7 +697,7 @@ function apiBase(){
   if(isApk()) return 'https://the-all-rounders-server.onrender.com';
   return '';
 }
-window.__TarBuild='b-20261223-146';
+window.__TarBuild='b-20261223-147';
 /* APK auto-update: bundled page pehle khulta hai (instant, offline-ready).
    Server par naya build ho toh naya page server se laakar isi jagah laga deta hai — reinstall nahi padta. */
 (function tarAutoUpdate(){
@@ -1515,24 +1515,50 @@ function bindSliders(){
 let recorder=null,recChunks=[],recording=false;
 let _voiceMixRec=null,_voiceMixChunks=[],_nativeClip=false;
 function setClipBtn(on){ try{ $('btnClip').classList.toggle('rec',on); $('clipLbl').textContent=on?'■ Stop':'Clip'; }catch(e){} }
+var _mixProc=null,_mixMute=null,_mixNodes=[],_mixDest=null,_mixSeen=null,_mixScanN=0;
 function startVoiceMix(){
   try{
-    if(!actx||!micStreamOut)return;
-    const dest=actx.createMediaStreamDestination();
-    const mg=actx.createGain(); mg.gain.value=1; mg.connect(dest);
-    try{ actx.createMediaStreamSource(micStreamOut).connect(mg); }catch(e){}
-    let n=0;
-    try{ if(typeof S!=='undefined'&&S.pcs){ S.pcs.forEach(pc=>{ try{ pc.getReceivers().forEach(r=>{ if(r.track&&r.track.kind==='audio'){ actx.createMediaStreamSource(r.track).connect(mg); n++; } }); }catch(e){} }); } }catch(e){}
-    let mt=''; for(const c of ['audio/mp4','audio/webm;codecs=opus','audio/webm']){ try{ if(MediaRecorder.isTypeSupported(c)){mt=c;break;} }catch(e){} }
-    _voiceMixChunks=[];
-    _voiceMixRec=mt?new MediaRecorder(dest.stream,{mimeType:mt}):new MediaRecorder(dest.stream);
-    _voiceMixRec.ondataavailable=e=>{if(e.data.size)_voiceMixChunks.push(e.data)};
-    _voiceMixRec.onstop=saveVoiceMix;
-    _voiceMixRec.start(1000);
-    try{ if(window.tarLog)tarLog('VOICE MIX start peers='+n); }catch(e){}
-  }catch(e){ try{ if(window.tarLog)tarLog('VOICE MIX fail '+e.message); }catch(_){} }
+    if(!actx||!micStreamOut||!window.TarScreen||!TarScreen.pushMixPcm)return;
+    stopVoiceMix();
+    const mg=actx.createGain(); mg.gain.value=1;
+    const srcs=[];
+    try{ const s0=actx.createMediaStreamSource(micStreamOut); s0.connect(mg); srcs.push(s0); }catch(e){}
+    let n=0; _mixSeen=new Set(); _mixScanN=0;
+    try{ if(typeof S!=='undefined'&&S.pcs){ S.pcs.forEach(pc=>{ try{ pc.getReceivers().forEach(r=>{ if(r.track&&r.track.kind==='audio'){ const ps=actx.createMediaStreamSource(r.track); ps.connect(mg); srcs.push(ps); _mixSeen.add(r.track); n++; } }); }catch(e){} }); } }catch(e){}
+    const proc=actx.createScriptProcessor(4096,1,1);
+    const mute=actx.createGain(); mute.gain.value=0;
+    mg.connect(proc); proc.connect(mute); mute.connect(actx.destination);
+    const sr=actx.sampleRate||44100;
+    const TR=44100;
+    proc.onaudioprocess=function(e){
+      try{
+        if(++_mixScanN>=20){ _mixScanN=0; try{ if(_mixSeen&&typeof S!=='undefined'&&S.pcs){ S.pcs.forEach(function(pc2){ try{ pc2.getReceivers().forEach(function(r2){ if(r2.track&&r2.track.kind==='audio'&&!_mixSeen.has(r2.track)){ const ps2=actx.createMediaStreamSource(r2.track); ps2.connect(mg); srcs.push(ps2); _mixSeen.add(r2.track); } }); }catch(e2){} }); } }catch(e2){} }
+        if(!window.TarScreen||!TarScreen.pushMixPcm)return;
+        let d=e.inputBuffer.getChannelData(0);
+        if(sr!==TR){
+          const nd=new Float32Array(Math.max(1,Math.round(d.length*TR/sr)));
+          for(let i=0;i<nd.length;i++){ const pos=i*sr/TR, i0=Math.floor(pos), i1=Math.min(d.length-1,i0+1), f=pos-i0; nd[i]=d[i0]*(1-f)+d[i1]*f; }
+          d=nd;
+        }
+        const bytes=new Uint8Array(d.length*2); const dv=new DataView(bytes.buffer);
+        for(let i=0;i<d.length;i++){ const v=Math.max(-1,Math.min(1,d[i])); dv.setInt16(i*2, v<0?v*0x8000:v*0x7FFF, true); }
+        let bin=''; const CH=8192;
+        for(let i=0;i<bytes.length;i+=CH){ bin+=String.fromCharCode.apply(null, bytes.subarray(i,i+CH)); }
+        TarScreen.pushMixPcm(btoa(bin), e.playbackTime);
+      }catch(err){}
+    };
+    _mixProc=proc; _mixMute=mute; _mixNodes=srcs; _mixDest=mg;
+    try{ TarScreen.beginMixSync(actx.currentTime); }catch(e){}
+    try{ if(window.tarLog)tarLog('VOICE MIX tap start peers='+n+' sr='+sr); }catch(e){}
+  }catch(e){ try{ if(window.tarLog)tarLog('VOICE MIX tap fail '+e.message); }catch(_){} }
 }
-function stopVoiceMix(){ try{ if(_voiceMixRec&&_voiceMixRec.state!=='inactive')_voiceMixRec.stop(); }catch(e){} _voiceMixRec=null; }
+function stopVoiceMix(){
+  try{ if(_mixProc){ _mixProc.onaudioprocess=null; try{_mixProc.disconnect();}catch(e){} } }catch(e){}
+  try{ if(_mixMute)_mixMute.disconnect(); }catch(e){}
+  try{ _mixNodes.forEach(function(nd){ try{nd.disconnect();}catch(e){} }); }catch(e){}
+  try{ if(_mixDest)_mixDest.disconnect(); }catch(e){}
+  _mixProc=null; _mixMute=null; _mixNodes=[]; _mixDest=null; _mixSeen=null;
+}
 function saveVoiceMix(){
   try{
     const blob=new Blob(_voiceMixChunks,{type:(_voiceMixChunks[0]&&_voiceMixChunks[0].type)||'audio/mp4'});

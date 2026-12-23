@@ -444,7 +444,7 @@ body.captain .cap-only{display:inline-flex!important;gap:6px;margin-left:auto}
     </div>
 
     <!-- STAGE -->
-    <section class="view show" id="view-stage">
+    <section class="view show stage-lobby" id="view-stage">
       <div class="join-banner" id="joinBanner"><img src="logo.png" alt="" style="width:54px;height:54px;border-radius:14px;object-fit:contain;float:left;margin:2px 13px 2px 0">
         <h2>🔥 Join <span>THE ALL ROUNDERS</span> voice room</h2>
         <p class="jb-sub">Real multiplayer voice — your squad joins from their own phones/PCs with the same room code or invite link. Set your name &amp; Free Fire role, tap join, allow mic. BOOYAH! 🏆</p>
@@ -455,7 +455,8 @@ body.captain .cap-only{display:inline-flex!important;gap:6px;margin-left:auto}
               <option>Captain / IGL</option><option>Rusher</option><option>Sniper</option><option>Support</option><option>Coach</option><option>Spectator</option><option>Member</option>
             </select></div>
           <div><label>Room code</label><input class="f-in" id="roomCode" value="ALLROUNDERS" maxlength="24" style="text-transform:uppercase;font-weight:900;letter-spacing:1px"></div>
-          <button class="btn-join" id="btnJoinMain" onclick="joinFromBanner(false)">🎙 Join with Mic</button>
+          <div class="roomchips"><button type="button" class="rchip sel" data-room="ALLROUNDERS"># ALLROUNDERS</button><button type="button" class="rchip" data-room="TEAM-MEETING"># TEAM MEETING</button></div>
+          <button class="btn-join" id="btnJoinMain" onclick="joinFromBanner(false)">🎙 JOIN THE SQUAD VC →</button>
           <button class="btn-ghost" onclick="joinFromBanner(true)">👁 Listen only</button>
         </div>
         <div class="google-row">
@@ -489,6 +490,19 @@ body.captain .cap-only{display:inline-flex!important;gap:6px;margin-left:auto}
         <div class="quickrow" id="quickRow"></div>
       </div>
 
+            <div id="meetBar">📋 <span><b>TEAM MEETING</b> — pointers meeting end par har phone par PDF banegi 📄</span></div>
+      <div id="capPanel">
+        <div class="cp-head">👑 CAPTAIN PANEL <span style="color:#b7a67e;font-weight:600;font-size:11px">· sirf Team Meeting room</span></div>
+        <div class="cp-sub">Pointers likhte jao (ek line = ek pointer). Complete hone par SEND karo — meeting khatam hote hi sabko PDF auto-download hogi.</div>
+        <textarea id="capPointers" rows="3" placeholder="Pointers likho…&#10;1. Drop: Pochinki"></textarea>
+        <div class="cp-row">
+          <button class="cp-btn" id="btnSendPtr">📄 POINTERS SEND KARO</button>
+          <button class="cp-btn rec" id="btnRec">🎙 RECORDING START</button>
+        </div>
+        <div id="recStatus"></div>
+        <button class="cp-clear" id="btnClearChat">🗑 Chat clear karo (sabke liye)</button>
+      </div>
+
       <div class="dock"><div class="dock-inner">
         <div class="controls">
           <div class="ctrl"><button id="btnMicInit" onclick="dockJoin()" title="Join voice with mic">🎙</button><span id="micInitLbl">Join Voice</span></div>
@@ -498,9 +512,12 @@ body.captain .cap-only{display:inline-flex!important;gap:6px;margin-left:auto}
           <div class="ctrl"><button id="btnCam" onclick="toggleCam()" title="Camera / facecam">📹</button><span>Camera</span></div>
           <div class="ctrl"><button id="btnScreen" onclick="toggleScreen()" title="Share phone/PC screen">🖥</button><span>Screen</span></div>
           <div class="ctrl"><button id="btnNoise" class="on" onclick="quickToggleNoise()" title="AI noise cancellation">🔇</button><span>AI Noise</span></div>
-          <div class="ctrl"><button id="btnClip" onclick="toggleClip()" title="Record last callouts — tap again to save clip">🎬</button><span id="clipLbl">Clip</span></div>
+          <div class="ctrl"><button id="btnClip" onclick="toggleClip()" title="Screen clip record karo — tap again to save">🎬</button><span id="clipLbl">Clip</span></div>
+          <div class="ctrl"><button id="btnMusic" onclick="toggleMusicPanel(true)" title="Music library — gaane sabke saath suno">🎵</button><span>Music</span></div>
           <div class="ctrl"><button onclick="leaveRoom(false)" title="Leave room" style="background:#3b0f1d;border-color:#7f1d3a;color:#ff8fa3">📞</button><span>Leave</span></div>
         </div>
+        <div id="notifBanner" style="display:none;align-items:center;gap:8px;background:var(--panel2);border:1px solid #b3541e;border-radius:12px;padding:8px 12px;margin-bottom:8px"><span style="font-size:11px;flex:1">🔔 Notification <b>band</b> hai — iske bina notification bar mein Mute/Deafen controls nahi dikhenge.</span><button class="mini-btn" style="flex:none" onclick="if(window.TarNotif&&TarNotif.requestNotif)TarNotif.requestNotif()">Allow karo</button></div>
+        <div id="musicBar" style="display:none;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--gold);border-radius:12px;padding:8px 12px;margin-bottom:8px"><span style="font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="musicNowTitle"></span><button class="mini-btn" onclick="toggleMusicPanel(true)">🎵</button></div>
         <div class="dock-note" id="dockNote"><kbd>SPACE</kbd> push-to-talk • <kbd>M</kbd> mute • <kbd>D</kbd> deafen • same Wi-Fi or internet — voice goes device-to-device (WebRTC)</div>
       </div></div>
     </section>
@@ -621,11 +638,8 @@ function initials(name){return (name||'?').trim().split(/\s+/).slice(0,2).map(w=
 
 const textChans=[{id:'general',name:'lobby-chat',icon:'💬'},{id:'calls',name:'ingame-calls',icon:'🎙'},{id:'memes',name:'fun-and-clips',icon:'🎬'}];
 const voiceChans=[
- {id:'lobby',name:'Bermuda Lobby',icon:'🚩',desc:'Pre-match lobby — squad up here, everyone can talk.'},
- {id:'match',name:'Match Voice — Purgatory',icon:'🎯',desc:'Live match comms. Lock this room at match start 🔒'},
- {id:'lonewolf',name:'Lone Wolf Practice',icon:'🐺',desc:'1v1 / 2v2 practice, aim drills & tactics talk.'},
- {id:'coach',name:'Coach Room',icon:'🧠',desc:'Coach + IGL review VODs and plan drops.'},
- {id:'spectate',name:'Spectate (Watch)',icon:'👁',desc:'Spectators listen only — players keep their own rooms.'},
+ {id:'lobby',name:'ALLROUNDERS',icon:'🎙',desc:'Main squad VC — sabki main team awaaz.'},
+ {id:'meeting',name:'TEAM MEETING',icon:'📋',desc:'Captain ke saath team meeting — pointers + recording sirf yahi.'},
 ];
 
 let S={
@@ -688,8 +702,9 @@ async function checkHealth(announce){
 
 /* ================= JOIN / LEAVE ================= */
 function sanitizeRoom(c){return ((c||'ALLROUNDERS').toUpperCase().replace(/[^A-Z0-9_-]/g,'').slice(0,24))||'ALLROUNDERS'}
-function roomForChannel(base,ch){ base=sanitizeRoom(base); return ch==='lobby'?base:base+'-'+ch.toUpperCase(); }
+function roomForChannel(base,ch){ base=sanitizeRoom(base); if(ch==='meeting')return 'TEAM-MEETING'; if(ch==='lobby')return base==='TEAM-MEETING'?'ALLROUNDERS':base; return base+'-'+ch.toUpperCase(); }
 function baseFromRoom(room,chan){
+  if(sanitizeRoom(room)==='TEAM-MEETING')return 'ALLROUNDERS';
   let b=sanitizeRoom(room);
   for(const c of voiceChans) if(c.id!=='lobby' && b.endsWith('-'+c.id.toUpperCase())) return b.slice(0,-(c.id.length+1));
   return b;
@@ -712,11 +727,21 @@ async function dockJoin(){
   S.listenOnly=false;
   await joinRoom(null);
 }
+function tuneAudioSender(pc){
+  try{
+    const snd=pc.getSenders().find(s=>s.track&&s.track.kind==='audio');
+    if(!snd||!snd.setParameters)return;
+    const p=snd.getParameters(); if(!p)return;
+    p.encodings=(p.encodings&&p.encodings.length)?p.encodings:[{}];
+    p.encodings[0].maxBitrate=64000;
+    const pr=snd.setParameters(p); if(pr&&pr.catch)pr.catch(()=>{});
+  }catch(e){}
+}
 async function attachMicToPeers(){
   await startMicStream();
   for(const [id,pc] of S.pcs){
     const hasAudio=pc.getSenders().some(s=>s.track&&s.track.kind==='audio');
-    if(!hasAudio){ try{pc.addTrack(micTrack,micStreamOut);}catch(e){console.warn(e)} }
+    if(!hasAudio){ try{pc.addTrack(micTrack,micStreamOut);}catch(e){console.warn(e)} tuneAudioSender(pc); }
   }
 }
 async function ensureCaptainToken(){
@@ -772,6 +797,8 @@ async function joinRoom(roomOverride){
     $('micInitLbl').textContent=micTrack?'Mic Live':'Join Voice';
     $('btnMicInit').classList.toggle('on',!!micTrack);
     syncPeers(res.peers,true);
+    try{ if(res.music&&res.music.ref&&window.onTarMusic)onTarMusic(res.music); }catch(e){}
+    try{ if(window.__mtgOnJoin)window.__mtgOnJoin(res); }catch(e){}
     applyMeta(res.meta,false);
     renderAll();
     startPolling();
@@ -779,6 +806,7 @@ async function joinRoom(roomOverride){
     updateInviteLink();
     if(S.botsOn && res.peers.length>1){ S.botsOn=false; $('btnBots').textContent='🤖 Practice bots: OFF'; toast('Real squadmate joined — practice bots removed 🤖','green'); }
     toast('🔥 Connected to <b>'+res.room+'</b> with '+res.peers.length+' player(s). Share the invite link — BOOYAH time!','green');
+    try{ if(window.TarNotif&&TarNotif.start&&(micTrack||S.listenOnly)) TarNotif.start(res.room||'ALLROUNDERS'); }catch(e){}
     sysMsg('general','🏆 '+name+' joined '+res.room+' as '+role+'. Welcome to THE ALL ROUNDERS!');
     if(!S.messages.general.length) sysMsg('general','💬 Real squad chat — type below. Everyone in this room sees it live.');
     pollOnce();
@@ -788,10 +816,12 @@ async function joinRoom(roomOverride){
   }finally{ S.joining=false; $('btnJoinMain').disabled=false; $('btnJoinMain').textContent='🎙 Join with Mic'; }
 }
 async function leaveRoom(switching){
+  try{ if(window.__mtgOnLeave)window.__mtgOnLeave(); }catch(e){}
   if(S.joined && S.me.id){
     try{ await api('/api/leave',{room:S.room,id:S.me.id}); }catch(e){}
   }
   S.joined=false;
+  try{ if(window.__mtgUpd)window.__mtgUpd(); }catch(e){}
   for(const [id,pc] of S.pcs){ try{pc.close()}catch(e){} }
   S.pcs.clear(); S.streams.clear(); S.analysers.clear(); S.iceQ.clear(); S.peers.clear();
   $('remoteAudios').innerHTML='';
@@ -881,7 +911,7 @@ function createPC(peer,isInitiator){
   let aEl=document.querySelector('audio[data-peer="'+peer.id+'"]');
   if(!aEl){ aEl=document.createElement('audio'); aEl.dataset.peer=peer.id; aEl.autoplay=true; $('remoteAudios').appendChild(aEl); }
   aEl.srcObject=stream;
-  if(micTrack) { try{pc.addTrack(micTrack,micStreamOut)}catch(e){} }
+  if(micTrack) { try{pc.addTrack(micTrack,micStreamOut)}catch(e){} tuneAudioSender(pc); }
   if(S.camOn&&camStream) try{pc.addTrack(camStream.getVideoTracks()[0],camStream)}catch(e){}
   if(S.sharing&&screenStream) try{pc.addTrack(screenStream.getVideoTracks()[0],screenStream)}catch(e){}
   pc.ontrack=e=>{
@@ -920,6 +950,9 @@ async function handleSignal(from,payload){
     renderStage(); return;
   }
   if(kind==='soundboard'){ playTone(data.freq||880); toast('🔊 Squad soundboard: <b>'+escapeHtml(data.label)+'</b>','fire'); return; }
+  if(kind==='music'){ try{ if(window.onTarMusic)onTarMusic(data); }catch(e){} return; }
+  if(kind==='brief'&&data&&data.act==='pointers'){ try{ if(window.__mtgBrief)window.__mtgBrief(data); }catch(e){} return; }
+  if(kind==='recReady'&&data&&data.id){ try{ if(window.__mtgRecReady)window.__mtgRecReady(from,data); }catch(e){} return; }
   peer=peer||upsertPeer({id:from,name:'Player',role:'Player'});
   let pc=S.pcs.get(from);
   if(!pc){ createPC(peer,false); pc=S.pcs.get(from); }
@@ -1281,8 +1314,8 @@ function renderStage(){
     return `<div class="tile ${isSelf?'self':''} ${p.speaking&&!muted?'speaking':''}" data-tile="${p.id}">
       ${cam&&isSelf&&camStream?`<video data-cam="self" class="mirror" autoplay playsinline muted></video>`:''}
       ${cam&&!isSelf&&stream?`<video data-cam="${p.id}" autoplay playsinline></video>`:''}
-      ${!cam?`<div class="big-av" style="background:${avColor(p.id+p.name)}">${escapeHtml(initials(p.name))}</div>`:''}
-      ${cam&&!isSelf&&!stream?`<div class="cam-fake"><div class="big-av" style="background:${avColor(p.id+p.name)}">${escapeHtml(initials(p.name))}</div></div>`:''}
+      ${!cam?`<div class="big-av" style="background:linear-gradient(135deg,#4a360f,#1d1403);border:2px solid #c9a227;color:#f3d27a;font-family:Georgia,serif">${escapeHtml(initials(p.name))}</div>`:''}
+      ${cam&&!isSelf&&!stream?`<div class="cam-fake"><div class="big-av" style="background:linear-gradient(135deg,#4a360f,#1d1403);border:2px solid #c9a227;color:#f3d27a;font-family:Georgia,serif">${escapeHtml(initials(p.name))}</div></div>`:''}
       <span class="tile-ping">${p.ping?p.ping+'ms':(isSelf?'YOU':'··')}</span>
       <span class="tile-tag"><span class="role ${ROLECLS[p.role]||''}">${escapeHtml((p.role||'Player').toUpperCase())}</span>${escapeHtml(p.name)}${isSelf?' (You)':''}${p.bot?' 🤖':''}</span>
       <span class="tile-mic ${muted?'muted':(p.speaking?'live':'')}">${muted?'🔇':'🎙'}</span>
@@ -1410,7 +1443,48 @@ function bindSliders(){
 
 /* ================= CLIPS (real recorder) ================= */
 let recorder=null,recChunks=[],recording=false;
+let _voiceMixRec=null,_voiceMixChunks=[],_nativeClip=false;
+function setClipBtn(on){ try{ $('btnClip').classList.toggle('rec',on); $('clipLbl').textContent=on?'■ Stop':'Clip'; }catch(e){} }
+function startVoiceMix(){
+  try{
+    if(!actx||!micStreamOut)return;
+    const dest=actx.createMediaStreamDestination();
+    const mg=actx.createGain(); mg.gain.value=1; mg.connect(dest);
+    try{ actx.createMediaStreamSource(micStreamOut).connect(mg); }catch(e){}
+    let n=0;
+    try{ if(typeof S!=='undefined'&&S.pcs){ S.pcs.forEach(pc=>{ try{ pc.getReceivers().forEach(r=>{ if(r.track&&r.track.kind==='audio'){ actx.createMediaStreamSource(r.track).connect(mg); n++; } }); }catch(e){} }); } }catch(e){}
+    let mt=''; for(const c of ['audio/mp4','audio/webm;codecs=opus','audio/webm']){ try{ if(MediaRecorder.isTypeSupported(c)){mt=c;break;} }catch(e){} }
+    _voiceMixChunks=[];
+    _voiceMixRec=mt?new MediaRecorder(dest.stream,{mimeType:mt}):new MediaRecorder(dest.stream);
+    _voiceMixRec.ondataavailable=e=>{if(e.data.size)_voiceMixChunks.push(e.data)};
+    _voiceMixRec.onstop=saveVoiceMix;
+    _voiceMixRec.start(1000);
+    try{ if(window.tarLog)tarLog('VOICE MIX start peers='+n); }catch(e){}
+  }catch(e){ try{ if(window.tarLog)tarLog('VOICE MIX fail '+e.message); }catch(_){} }
+}
+function stopVoiceMix(){ try{ if(_voiceMixRec&&_voiceMixRec.state!=='inactive')_voiceMixRec.stop(); }catch(e){} _voiceMixRec=null; }
+function saveVoiceMix(){
+  try{
+    const blob=new Blob(_voiceMixChunks,{type:(_voiceMixChunks[0]&&_voiceMixChunks[0].type)||'audio/mp4'});
+    _voiceMixChunks=[];
+    const url=URL.createObjectURL(blob);
+    const ext=blob.type.includes('webm')?'webm':'m4a';
+    const box=$('clipsList'); if(box&&box.querySelector('.empty'))box.innerHTML='';
+    const div=document.createElement('div'); div.className='clip-item';
+    div.innerHTML=`<b>🎬 Voice mix (sabki awaaz) • ${escapeHtml(nowTime())}</b><audio controls src="${url}"></audio><div style="margin-top:5px"><a href="${url}" download="all-rounders-voicemix-${Date.now()}.${ext}">⬇ Download voice mix</a></div>`;
+    if(box)box.prepend(div);
+  }catch(e){}
+}
 function toggleClip(){
+  // APK: Clip = SCREEN recording (video + tumhari awaaz + game sound) + alag voice-mix file (saari awaazein)
+  if(window.TarScreen){
+    if(_nativeClip){ _nativeClip=false; setClipBtn(false); try{TarScreen.stopRecord();}catch(e){} stopVoiceMix(); return; }
+    _nativeClip=true; setClipBtn(true);
+    try{ TarScreen.startRecord(); }catch(e){ _nativeClip=false; setClipBtn(false); toast('🖥 Screen clip start nahi hua: '+e.message,'red'); return; }
+    startVoiceMix();
+    toast('🎬 Screen clip shuru — game + awaaz record ho rahi hai. ■ dabao to save!');
+    return;
+  }
   if(recording){ stopClip(); return; }
   const stream=micStreamOut||micRawStream;
   if(!stream){ toast('🎙 Enable mic first — clips record your callouts.','amber'); showView('engine'); return; }
@@ -1721,6 +1795,35 @@ function googleLogout(){
 })();
 </script>
 
+<div id="musicSheet" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.74);z-index:210;align-items:flex-end;justify-content:center" onclick="if(event.target===this)toggleMusicPanel(false)">
+  <div style="background:var(--panel2);border:1px solid var(--line2);border-radius:20px 20px 0 0;width:100%;max-width:480px;padding:16px;max-height:88vh;overflow:auto">
+    <div style="display:flex;align-items:center"><b>🎵 Music</b><button class="mini-btn" style="flex:none;margin-left:auto" onclick="toggleMusicPanel(false)">Close</button></div>
+    <div id="musicPaneSearch" style="margin-top:12px">
+      <div style="display:flex;gap:8px">
+        <input class="f-in" id="musicQuery" placeholder="Gaana dhoondho… e.g. Kalyani" style="flex:1" onkeydown="if(event.key==='Enter')musicSearch()">
+        <button class="btn-join" style="flex:none;padding:10px 16px" onclick="musicSearch()">Search</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:9px">
+        <input class="f-in" id="musicLinkInput" placeholder="YouTube / MP3 link paste karo" style="flex:1">
+        <button class="btn-ghost" style="flex:none" onclick="musicPlayLink()">▶ Link chalao</button>
+      </div>
+      <div id="musicResults" style="margin-top:10px"><p class="mp-empty">Gaana search karo — play dabate hi sabke phone par ek saath bajega 🔊</p></div>
+    </div>
+    <div class="cap-box">
+      <b>🎶 Ab chal raha hai</b>
+      <p class="sub" id="musicNpTitle">— koi gaana nahi chal raha</p>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
+        <button class="btn-join" id="musicPlayBtn" style="flex:none;padding:10px 18px" onclick="musicPauseToggle()">▶</button>
+        <button class="btn-ghost" onclick="musicStop()">⏹ Stop</button>
+        <button class="btn-ghost" onclick="musicSync()">🔁 Sync</button>
+        <span style="font-size:11px;color:var(--muted)">Volume</span>
+        <input type="range" id="musicVol" min="0" max="100" value="90" style="flex:1;min-width:90px" oninput="musicSetVol(+this.value)">
+      </div>
+    </div>
+  </div>
+</div>
+<audio id="musicAudio" preload="none" style="display:none"></audio>
+<div id="ytPlayerHost" style="position:absolute;left:-9999px;top:0;width:2px;height:2px;overflow:hidden"></div>
 <div id="settingsSheet" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.74);z-index:200;align-items:flex-end;justify-content:center" onclick="if(event.target===this)closeSettings()">
   <div style="background:var(--panel2);border:1px solid var(--line2);border-radius:20px 20px 0 0;width:100%;max-width:480px;padding:18px;max-height:84vh;overflow:auto">
     <div style="display:flex;align-items:center"><b style="font-size:16px">Settings</b><button class="mini-btn" style="flex:none;margin-left:auto;padding:7px 12px" onclick="closeSettings()">Close</button></div>
@@ -1800,6 +1903,7 @@ function googleLogout(){
     if(lr)lr.style.display=capOn?'block':'none';
     if(acc){var em=getGoogleEmail(); acc.textContent=em?('Google account: '+em):'Google se login nahi hai — pehle upar Google login karo.';}
     var sel=$('roleSelect'); if(sel){var want=capOn?'Captain / IGL':'Member'; if(sel.value!==want)sel.value=want;}
+    try{ if(window.__mtgUpd)window.__mtgUpd(); }catch(e){}
   }
   window.openSettings=function(){
     var s=$('settingsSheet'); if(s)s.style.display='flex';
@@ -1919,6 +2023,9 @@ function googleLogout(){
             if(ev.value.muted){forcedMute=true; if(!S.muted)toggleMute(); toast2('👑 IGL ne aapka mic mute kar diya','amber');}
             else{if(forcedMute&&S.muted)toggleMute(); forcedMute=false; toast2('👑 IGL ne mic unmute kar diya');}
           }
+          if(ev.type==='control'&&ev.action==='chatCleared'){
+            try{ if(window.__mtgChatCleared)window.__mtgChatCleared(ev); }catch(e){}
+          }
         });
       }).catch(function(){});
     }catch(e){}
@@ -1934,7 +2041,7 @@ function googleLogout(){
   function $(id){return document.getElementById(id);}
   function toast2(m,c){if(window.toast)toast(m,c||'green');}
   /* ---- notification service sync (mute/deafen/share in Android shade) ---- */
-  var notifStarted=false,lastState='';
+  var notifStarted=false,lastState='',permWasBlocked=false;
   setInterval(function(){
     try{
       var joined=(typeof S!=='undefined'&&S&&S.joined);
@@ -1950,6 +2057,16 @@ function googleLogout(){
         var sig=room+'|'+(S.muted?'1':'0')+(S.deafened?'1':'0')+(S.sharing?'1':'0');
         if(sig!==lastState){lastState=sig;try{TarNotif.update(!!S.muted,!!S.deafened,!!(S.sharing||S.recScreen));}catch(e){}}
       }
+      try{
+        var nb=document.getElementById('notifBanner');
+        if(nb){
+          var _blocked=false;
+          try{ _blocked=!!(joined&&hasB&&TarNotif.notifAllowed&&!TarNotif.notifAllowed()); }catch(e){}
+          nb.style.display=_blocked?'flex':'none';
+          if(joined&&hasB&&!_blocked&&permWasBlocked){ permWasBlocked=false; try{ TarNotif.update(!!S.muted,!!S.deafened,!!(S.sharing||S.recScreen)); }catch(e){} }
+          if(_blocked)permWasBlocked=true;
+        }
+      }catch(e){}
     }catch(e){}
   },1500);
   /* ---- chat wipe when session ends + DOM cap (RAM) ---- */
@@ -2078,8 +2195,8 @@ function googleLogout(){
     try{
       if(st==='recording'){S.recScreen=true; toast2('⏺ Screen recording shuru — game khelo, recording chalti rahegi!','green');}
       else if(st==='stopped'){S.recScreen=false; toast2('⏹ Screen recording band — file save ho rahi hai…');}
-      else if(st.indexOf('saved:')===0){S.recScreen=false; toast2('⬇ Screen recording save: Downloads/TAR-Clips/'+st.slice(6));}
-      else if(st.indexOf('error:')===0){S.recScreen=false; toast2('🖥 Screen recording error: '+st.slice(6),'red');}
+      else if(st.indexOf('saved:')===0){S.recScreen=false; _nativeClip=false; try{setClipBtn(false);}catch(e){} toast2('⬇ Screen recording save: Downloads/TAR-Clips/'+st.slice(6));}
+      else if(st.indexOf('error:')===0){S.recScreen=false; _nativeClip=false; try{setClipBtn(false);}catch(e){} toast2('🖥 Screen recording error: '+st.slice(6),'red');}
     }catch(e){}
   };
   var _op=window.openSettings;
@@ -2126,6 +2243,442 @@ function googleLogout(){
   }catch(e){}
   var _op=window.openSettings; window.openSettings=function(){if(_op)_op(); tarDebugRefresh();};
   tarLog('DEBUG layer ready');
+})();
+</script>
+
+<script>
+/* TAR Music Library: search (Saavn) + room library + sync playback on every phone */
+(function(){
+  function $(id){return document.getElementById(id);}
+  function toast2(m,c){if(window.toast)toast(m,c||'green');}
+  function esc(s){return window.escapeHtml?escapeHtml(s||''):String(s||'');}
+  var audioEl=null, ytPlayer=null, ytReady=false, ytPending=null, ytLoading=false;
+  var state={title:'',artist:'',kind:'',ref:'',paused:true,by:''};
+  var lastSync={pos:0,ts:0,playing:false};
+  function aud(){ if(!audioEl)audioEl=$('musicAudio'); return audioEl; }
+  function curPos(){ try{ if(state.kind==='youtube'&&ytPlayer&&ytPlayer.getCurrentTime)return ytPlayer.getCurrentTime()||0; var a=aud(); return (a&&a.currentTime)||0; }catch(e){return 0;} }
+  function setBar(){
+    var bar=$('musicBar'),t=$('musicNowTitle'),np=$('musicNpTitle'),pb=$('musicPlayBtn');
+    var has=!!state.title;
+    if(bar)bar.style.display=has?'flex':'none';
+    var txt=state.title+(state.artist?' — '+state.artist:'')+(state.by?'  •  by '+state.by:'');
+    if(t)t.textContent='🎵 '+txt;
+    if(np)np.textContent=has?txt:'— koi gaana nahi chal raha';
+    if(pb)pb.textContent=state.paused?'▶':'⏸';
+  }
+  function ytPlayId(id,startSec){
+    function go(){ try{ ytPlayer.loadVideoById({videoId:id,startSeconds:Math.max(0,startSec||0)}); }catch(e){} }
+    if(ytReady&&ytPlayer){ go(); return; }
+    ytPending={id:id,start:startSec||0};
+    if(ytLoading)return; ytLoading=true;
+    window.onYouTubeIframeAPIReady=function(){
+      try{
+        ytPlayer=new YT.Player('ytPlayerHost',{width:'2',height:'2',playerVars:{playsinline:1,controls:0,disablekb:1,modestbranding:1},events:{onReady:function(){
+          ytReady=true;
+          if(ytPending){ var p=ytPending; ytPending=null; try{ ytPlayer.loadVideoById({videoId:p.id,startSeconds:Math.max(0,p.start||0)}); }catch(e){} }
+        }}});
+      }catch(e){}
+    };
+    var sc=document.createElement('script'); sc.src='https://www.youtube.com/iframe_api'; document.head.appendChild(sc);
+  }
+  function applyMusic(m){
+    if(!m||!m.act)return;
+    try{
+      if(m.act==='play'){
+        state.title=m.title||'Song'; state.artist=m.artist||''; state.kind=m.kind||'link'; state.ref=m.ref||''; state.by=m.by||''; state.paused=false;
+        var delay=Math.max(0,(Date.now()-(m.ts||Date.now()))/1000);
+        var startAt=(m.pos||0)+delay;
+        if(state.kind==='youtube'){ ytPlayId(state.ref,startAt); }
+        else{ var a=aud(); if(a){ a.src=state.ref; try{a.currentTime=startAt;}catch(e){} var pr=a.play(); if(pr&&pr.catch)pr.catch(function(){ toast2('🎵 Gaana play nahi hua — stream fail ho gaya','red'); }); } }
+        lastSync={pos:startAt,ts:Date.now(),playing:true};
+      }
+      else if(m.act==='cue'){
+        state.title=m.title||'Song'; state.artist=m.artist||''; state.kind=m.kind||'link'; state.ref=m.ref||''; state.by=m.by||''; state.paused=true;
+        if(state.kind==='youtube'){ ytPlayId(state.ref,m.pos||0); setTimeout(function(){ try{ if(ytPlayer&&ytPlayer.pauseVideo)ytPlayer.pauseVideo(); }catch(e){} },700); }
+        else{ var ac=aud(); if(ac){ ac.src=state.ref; try{ac.currentTime=m.pos||0;}catch(e){} } }
+        lastSync={pos:m.pos||0,ts:Date.now(),playing:false};
+      }
+      else if(m.act==='pause'){
+        state.paused=true;
+        try{ if(state.kind==='youtube'&&ytPlayer&&ytPlayer.pauseVideo)ytPlayer.pauseVideo(); else if(aud())aud().pause(); }catch(e){}
+        lastSync.playing=false; lastSync.pos=curPos(); lastSync.ts=Date.now();
+      }
+      else if(m.act==='resume'){
+        state.paused=false;
+        var delay2=Math.max(0,(Date.now()-(m.ts||Date.now()))/1000);
+        var p2=(m.pos||0)+delay2;
+        try{
+          if(state.kind==='youtube'&&ytPlayer&&ytPlayer.seekTo){ ytPlayer.seekTo(p2,true); ytPlayer.playVideo(); }
+          else{ var a2=aud(); if(a2){ try{a2.currentTime=p2;}catch(e){} a2.play(); } }
+        }catch(e){}
+        lastSync={pos:p2,ts:Date.now(),playing:true};
+      }
+      else if(m.act==='seek'){
+        try{
+          if(state.kind==='youtube'&&ytPlayer&&ytPlayer.seekTo)ytPlayer.seekTo(m.pos||0,true);
+          else if(aud())aud().currentTime=m.pos||0;
+        }catch(e){}
+        lastSync.pos=m.pos||0; lastSync.ts=Date.now();
+      }
+      else if(m.act==='stop'){
+        state.title=''; state.paused=true;
+        try{ if(ytPlayer&&ytPlayer.stopVideo)ytPlayer.stopVideo(); var a3=aud(); if(a3){ a3.pause(); a3.removeAttribute('src'); a3.load(); } }catch(e){}
+        lastSync.playing=false;
+      }
+      setBar();
+    }catch(e){}
+  }
+  window.onTarMusic=function(m){ applyMusic(m); };
+  function bcast(m){ applyMusic(m); try{ if(typeof sendSignal==='function')sendSignal('all','music',m); }catch(e){} }
+  window.musicPauseToggle=function(){
+    if(!state.title){ toast2('Pehle koi gaana chalao','amber'); return; }
+    if(state.paused)bcast({act:'resume',pos:curPos(),ts:Date.now()});
+    else bcast({act:'pause',pos:curPos()});
+  };
+  window.musicStop=function(){ bcast({act:'stop'}); };
+  window.musicSync=function(){
+    if(!lastSync.playing){ toast2('Sync ke liye gaana playing hona chahiye','amber'); return; }
+    var expected=lastSync.pos+(Date.now()-lastSync.ts)/1000;
+    try{
+      if(state.kind==='youtube'&&ytPlayer&&ytPlayer.seekTo)ytPlayer.seekTo(expected,true);
+      else if(aud())aud().currentTime=expected;
+    }catch(e){}
+    toast2('🔁 Sync ho gaya');
+  };
+  window.musicSetVol=function(v){
+    try{
+      var a=aud(); if(a)a.volume=Math.max(0,Math.min(1,v/100));
+      if(ytPlayer&&ytPlayer.setVolume)ytPlayer.setVolume(v);
+    }catch(e){}
+  };
+  function playItem(it){
+    if(typeof S==='undefined'||!S.joined){ toast2('Pehle VC join karo — phir gaana sabke saath bajega','amber'); return; }
+    if(!it||!it.ref){ toast2('Gaana select nahi hua','red'); return; }
+    bcast({act:'play',kind:it.kind,ref:it.ref,title:it.title,artist:it.artist,pos:0,ts:Date.now(),by:(S.me&&S.me.name)||'You'});
+  }
+  window.musicPlayIdx=function(i){ playItem((window._musicResults||[])[i]); };
+  var SAVN_BASES=["https://jiosaavn-api-priv.vercel.app","https://saavn.dev","https://jiosaavn-api.vercel.app"];
+  function pickStream(song){
+    try{
+      var dl=song.downloadUrl;
+      if(Array.isArray(dl)&&dl.length){
+        var pick=null;
+        dl.forEach(function(x){ var q=parseInt(String(x.quality||'0').replace(/[^0-9]/g,'')); if(q&&(!pick||q>pick.q))pick={url:x.url,q:q}; });
+        if(pick&&pick.q>=96)return pick.url;
+        for(var i=dl.length-1;i>=0;i--){ if(dl[i]&&dl[i].url)return dl[i].url; }
+      }
+      if(typeof song.media_url==='string')return song.media_url;
+      if(typeof song.downloadUrl==='string')return song.downloadUrl;
+    }catch(e){}
+    return '';
+  }
+  function normSong(x){
+    var title=x.name||x.title||'Unknown';
+    var artist='';
+    try{
+      if(typeof x.primaryArtists==='string')artist=x.primaryArtists;
+      else if(x.primaryArtists&&x.primaryArtists.name)artist=x.primaryArtists.name;
+      else if(x.artists&&x.artists.primary)artist=x.artists.primary.map(function(a){return a.name;}).join(', ');
+      else if(x.singers)artist=x.singers;
+    }catch(e){}
+    return {title:String(title),artist:String(artist||''),kind:'saavn',ref:pickStream(x)};
+  }
+  function fetchSaavn(q){
+    var urls=SAVN_BASES.map(function(b){ return b+"/api/search/songs?query="+encodeURIComponent(q)+"&limit=12"; });
+    function attempt(i){
+      if(i>=urls.length)return Promise.reject(new Error('search down'));
+      return fetch(urls[i]).then(function(r){ if(!r.ok)throw 0; return r.json(); }).then(function(j){
+        var arr=(j.data&&j.data.results)||j.results||[];
+        if(!arr.length)throw 0;
+        return arr;
+      }).catch(function(){ return attempt(i+1); });
+    }
+    return attempt(0);
+  }
+  window.musicSearch=function(){
+    var inp=$('musicQuery'); var q=((inp&&inp.value)||'').trim();
+    if(!q){ toast2('Gaane ka naam likho','amber'); return; }
+    var el=$('musicResults'); if(el)el.innerHTML='<p class="mp-empty">🔍 Dhoondh raha hoon…</p>';
+    fetchSaavn(q).then(function(arr){
+      var items=arr.map(normSong).filter(function(x){return !!x.ref;});
+      window._musicResults=items;
+      if(!items.length){ if(el)el.innerHTML='<p class="mp-empty">Kuch nahi mila — dusra naam try karo, ya YouTube link paste karo.</p>'; return; }
+      if(el)el.innerHTML=items.map(function(x,i){
+        return '<div class="mp-row"><span class="mp-av">🎵</span><span class="mp-name">'+esc(x.title)+(x.artist?' <span style="color:var(--muted)">· '+esc(x.artist)+'</span>':'')+'</span>'
+        +'<button class="mini-btn" onclick="musicPlayIdx('+i+')">▶ Play</button>'
+        +'</div>';
+      }).join('');
+    }).catch(function(){ if(el)el.innerHTML='<p class="mp-empty">Search abhi down hai — YouTube link paste karke chala sakte ho.</p>'; });
+  };
+  window.musicPlayLink=function(){
+    var inp=$('musicLinkInput'); var v=((inp&&inp.value)||'').trim();
+    if(!v){ toast2('Link paste karo','amber'); return; }
+    var m=v.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+    if(m){ playItem({title:'YouTube gaana',artist:'',kind:'youtube',ref:m[1]}); return; }
+    if(/\.(mp3|m4a|aac|ogg)(\?|$)/i.test(v)||/^https?:\/\//i.test(v)){ playItem({title:'Direct gaana',artist:'',kind:'link',ref:v}); return; }
+    toast2('Link samajh nahi aaya — YouTube ya direct mp3 link paste karo','red');
+  };
+  window.toggleMusicPanel=function(force){
+    var s=$('musicSheet'); if(!s)return;
+    var show=(typeof force==='boolean')?force:(s.style.display!=='flex');
+    s.style.display=show?'flex':'none';
+    if(show){ setBar(); }
+  };
+  setBar();
+})();
+</script>
+<style>
+#view-stage{background:linear-gradient(180deg,rgba(16,10,2,.66),rgba(10,6,1,.80) 55%,rgba(6,4,1,.90)),url(cinema.jpg) center/cover no-repeat;}
+#view-stage.stage-lobby{background:linear-gradient(180deg,rgba(20,12,2,.42),rgba(12,7,1,.55) 45%,rgba(8,5,1,.88)),url(sunset3.jpg) center 22%/cover no-repeat;}
+#view-stage.meeting{background:linear-gradient(180deg,rgba(7,9,14,.72),rgba(5,7,11,.86) 55%,rgba(3,5,8,.94)),url(warroom.jpg) center/cover no-repeat;}
+.roomchips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;grid-column:1/-1}
+.rchip{flex:1;min-width:130px;padding:9px 10px;border-radius:999px;border:1px solid rgba(212,175,55,.55);background:rgba(20,14,4,.55);color:#e9d9ae;font-weight:800;letter-spacing:.5px;font-size:12px;cursor:pointer}
+.rchip.sel{background:linear-gradient(135deg,#b8862f,#e8c568);color:#241703;border-color:#e8c568}
+#meetBar{display:none;align-items:center;gap:8px;background:rgba(16,12,3,.78);border:1px solid rgba(212,175,55,.6);border-radius:12px;padding:8px 12px;margin:0 10px 10px;font-size:12px;color:#f0deb0}
+#capPanel{display:none;margin:0 10px 10px;background:rgba(14,10,2,.86);border:1px solid #b8862f;border-radius:14px;padding:10px 12px}
+#capPanel .cp-head{font-weight:900;color:#f3d27a;letter-spacing:.5px;font-size:13px}
+#capPanel .cp-sub{color:#b7a67e;font-size:11px;margin:2px 0 8px}
+#capPointers{width:100%;box-sizing:border-box;background:rgba(0,0,0,.45);color:#fff;border:1px solid rgba(212,175,55,.5);border-radius:10px;padding:8px;font-size:13px}
+.cp-row{display:flex;gap:8px;margin-top:8px}
+.cp-btn{flex:1;padding:9px 8px;border-radius:10px;font-weight:900;font-size:12px;cursor:pointer;border:1px solid rgba(212,175,55,.6);background:rgba(40,29,6,.9);color:#f3d27a}
+.cp-btn.rec{background:#3d0d16;border-color:#e0344f;color:#ffb9c4}
+.cp-btn.rec.on{background:#5c1020;color:#fff}
+#recStatus{font-size:11px;color:#ff9db0;margin-top:6px;min-height:14px}
+.cp-clear{margin-top:6px;background:none;border:none;color:#9db4ff;font-size:12px;cursor:pointer;text-decoration:underline;padding:0}
+#savePrompt{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:9999;padding:18px}
+.sp-card{background:#171106;border:1px solid #b8862f;border-radius:16px;padding:18px;max-width:340px;width:100%;text-align:center;color:#f5e9c9}
+.sp-card h3{margin:0 0 6px;color:#f3d27a;font-size:16px}
+.sp-card p{font-size:12px;color:#b7a67e;margin:0 0 14px}
+.sp-row{display:flex;gap:10px}
+.sp-btn{flex:1;padding:11px;border-radius:11px;font-weight:900;cursor:pointer;border:1px solid rgba(212,175,55,.6);background:#241703;color:#f3d27a}
+.sp-btn.yes{background:linear-gradient(135deg,#b8862f,#e8c568);color:#241703;border:none}
+</style>
+<div id="savePrompt"><div class="sp-card">
+<h3>🎙 Meeting Recording</h3>
+<p>Captain ne meeting record ki hai. Kya aap is recording ko apne phone me <b>save</b> karna chahte ho?</p>
+<div class="sp-row"><button class="sp-btn yes" id="spYes">HAAN · SAVE KARO</button><button class="sp-btn" id="spNo">NAHI · DELETE</button></div>
+</div></div>
+<script>
+(function(){
+  var state={brief:null,pending:null,recOn:false,rec:null,chunks:[],recStart:0,timer:null,recId:null,discard:false};
+  function $(id){return document.getElementById(id);}
+  function toastM(m,k){ try{ if(window.toast)toast(m,k||'green'); }catch(e){} }
+  function isMeeting(){ try{ return !!(S.joined && S.room==='TEAM-MEETING'); }catch(e){ return false; } }
+  function capOK(){ try{ return !!(window.tarCaptainOn && S.me && PRIV.indexOf(S.me.role||'')>=0); }catch(e){ return false; } }
+  function fmt(s){ var m=Math.floor(s/60),x=s%60; return (m<10?'0':'')+m+':'+(x<10?'0':'')+x; }
+  function stamp(){ var d=new Date(),p=function(n){return (n<10?'0':'')+n;}; return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes()); }
+  function upd(){
+    try{
+      var vs=$('view-stage');
+      if(vs){ vs.classList.toggle('meeting',isMeeting()); vs.classList.toggle('stage-lobby',!S.joined); }
+      var mb=$('meetBar'); if(mb)mb.style.display=isMeeting()?'flex':'none';
+      var cp=$('capPanel'); if(cp)cp.style.display=(isMeeting()&&capOK())?'block':'none';
+    }catch(e){}
+  }
+  window.__mtgUpd=upd;
+  /* room chips */
+  try{
+    var rc=$('roomCode');
+    var chips=document.querySelectorAll('.rchip');
+    function syncChips(){ var v=rc?String(rc.value||'').toUpperCase():''; chips.forEach(function(c){ c.classList.toggle('sel',c.getAttribute('data-room')===v); }); }
+    chips.forEach(function(c){ c.addEventListener('click',function(){ if(rc){ rc.value=c.getAttribute('data-room'); syncChips(); try{rc.dispatchEvent(new Event('input',{bubbles:true}));}catch(e){} } }); });
+    if(rc)rc.addEventListener('input',syncChips);
+    syncChips();
+  }catch(e){}
+  /* ---------- PDF (pointers) ---------- */
+  function pdfClean(s){ return String(s==null?'':s).replace(/[^\x20-\x7E]/g,'?').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)'); }
+  function makePDF(title,items){
+    var lines=[];
+    lines.push(String(title||'TAR Meeting Pointers'));
+    lines.push('THE ALL ROUNDERS - TEAM MEETING');
+    lines.push('Date: '+new Date().toLocaleString('en-IN'));
+    lines.push('');
+    (items||[]).forEach(function(it,i){
+      var s=(i+1)+'. '+String(it), guard=0;
+      while(s.length>86&&guard<10){ lines.push(s.slice(0,86)); s='   '+s.slice(86); guard++; }
+      lines.push(s);
+    });
+    lines.push('');
+    lines.push('- Captain ke pointers - THE ALL ROUNDERS');
+    var pages=[]; for(var i=0;i<lines.length;i+=38)pages.push(lines.slice(i,i+38));
+    if(!pages.length)pages.push(['(empty)']);
+    var objs=[];
+    objs[1]='<< /Type /Catalog /Pages 2 0 R >>';
+    var kids=pages.map(function(_,i){return (4+i*2)+' 0 R';}).join(' ');
+    objs[2]='<< /Type /Pages /Kids ['+kids+'] /Count '+pages.length+' >>';
+    objs[3]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
+    pages.forEach(function(pl,i){
+      var pn=4+i*2,cn=pn+1;
+      objs[pn]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents '+cn+' 0 R >>';
+      var c='BT /F1 13 Tf 56 790 Td 17 TL ';
+      pl.forEach(function(ln){ c+='('+pdfClean(ln)+') Tj T* '; });
+      c+='ET';
+      objs[cn]='<< /Length '+c.length+' >>\nstream\n'+c+'\nendstream';
+    });
+    var pdf='%PDF-1.4\n',offs=[0],n;
+    for(n=1;n<objs.length;n++){ if(!objs[n])continue; offs[n]=pdf.length; pdf+=n+' 0 obj\n'+objs[n]+'\nendobj\n'; }
+    var xref=pdf.length,count=objs.length;
+    pdf+='xref\n0 '+count+'\n0000000000 65535 f \n';
+    for(n=1;n<count;n++)pdf+=String(offs[n]||0).padStart(10,'0')+' 00000 n \n';
+    pdf+='trailer\n<< /Size '+count+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+    return new Blob([pdf],{type:'application/pdf'});
+  }
+  function dlBlob(blob,name){
+    var url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url; a.download=name; document.body.appendChild(a); a.click();
+    setTimeout(function(){ try{URL.revokeObjectURL(url);}catch(e){} a.remove(); },5000);
+  }
+  function pdfName(){ return 'TAR-Meeting-Pointers-'+stamp()+'.pdf'; }
+  function recName(type){
+    var ext='m4a';
+    if(type&&type.indexOf('webm')>=0)ext='webm'; else if(type&&type.indexOf('ogg')>=0)ext='ogg'; else if(type&&type.indexOf('mpeg')>=0)ext='mp3';
+    return 'TAR-Meeting-Recording-'+stamp()+'.'+ext;
+  }
+  /* ---------- brief (pointers) ---------- */
+  window.__mtgBrief=function(d){
+    if(!d||!d.items||!d.items.length)return;
+    state.brief={items:d.items.slice(0,40),title:d.title||'TAR Meeting Pointers',ts:d.ts||Date.now()};
+    toastM('📋 Captain ne meeting pointers bheje — meeting end par PDF auto-download hogi');
+  };
+  window.__mtgOnJoin=function(res){
+    state.brief=(res&&res.brief&&res.brief.items&&res.brief.items.length)?{items:res.brief.items,title:res.brief.title,ts:res.brief.ts}:null;
+    upd();
+  };
+  window.__mtgChatCleared=function(){
+    try{ S.messages={}; if(window.renderChat)renderChat(); }catch(e){}
+    toastM('🗑 Captain ne chat clear kar di','amber');
+  };
+  function sendPointers(){
+    var ta=$('capPointers');
+    var items=ta?ta.value.split('\n').map(function(x){return x.trim();}).filter(Boolean).slice(0,40):[];
+    if(!items.length){ toastM('📝 Pehle pointers likho — ek line = ek pointer','red'); return; }
+    try{ sendSignal('all','brief',{act:'pointers',items:items,title:'TAR Meeting Pointers',ts:Date.now()}); }catch(e){}
+    state.brief={items:items,title:'TAR Meeting Pointers',ts:Date.now()};
+    toastM('✅ Pointers bhej diye — meeting end par sabke phone par PDF banegi 📄');
+  }
+  /* ---------- recording (captain, Team Meeting only) ---------- */
+  function setRecBtn(on){
+    var b=$('btnRec'); if(!b)return;
+    b.textContent=on?'⏹ RECORDING BAND KARO':'🎙 RECORDING START';
+    if(on)b.classList.add('on'); else b.classList.remove('on');
+  }
+  function recStart(){
+    try{
+      if(typeof actx==='undefined'||!actx||typeof micStreamOut==='undefined'||!micStreamOut){ toastM('Pehle mic join karo 🎙','red'); return; }
+      var dest=actx.createMediaStreamDestination();
+      var mg=actx.createGain(); mg.gain.value=1; mg.connect(dest);
+      try{ actx.createMediaStreamSource(micStreamOut).connect(mg); }catch(e){}
+      try{ S.pcs.forEach(function(pc){ try{ pc.getReceivers().forEach(function(r){ if(r.track&&r.track.kind==='audio')actx.createMediaStreamSource(r.track).connect(mg); }); }catch(e){} }); }catch(e){}
+      var mt='';
+      ['audio/mp4','audio/webm;codecs=opus','audio/webm'].forEach(function(c){ if(!mt){ try{ if(MediaRecorder.isTypeSupported(c))mt=c; }catch(e){} } });
+      state.chunks=[];
+      state.recId='r'+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);
+      state.rec=mt?new MediaRecorder(dest.stream,{mimeType:mt}):new MediaRecorder(dest.stream);
+      state.rec.ondataavailable=function(e){ if(e.data&&e.data.size)state.chunks.push(e.data); };
+      state.rec.onstop=recStopDone;
+      state.rec.start(1000);
+      state.recOn=true; state.discard=false; state.recStart=Date.now();
+      setRecBtn(true);
+      var st=$('recStatus'); if(st)st.textContent='🔴 RECORDING… 00:00';
+      clearInterval(state.timer);
+      state.timer=setInterval(function(){ var s2=$('recStatus'); if(s2)s2.textContent='🔴 RECORDING… '+fmt(Math.floor((Date.now()-state.recStart)/1000)); },500);
+      toastM('🎙 Meeting recording START — sabki awaaz record ho rahi hai');
+    }catch(e){ toastM('Recording start nahi hui: '+(e&&e.message?e.message:e),'red'); }
+  }
+  function recStop(discard){
+    state.discard=!!discard;
+    try{ if(state.rec&&state.rec.state!=='inactive')state.rec.stop(); }catch(e){}
+  }
+  function recStopDone(){
+    clearInterval(state.timer);
+    var wasOn=state.recOn; state.recOn=false; setRecBtn(false);
+    if(state.discard){ state.chunks=[]; state.discard=false; var st0=$('recStatus'); if(st0)st0.textContent=''; return; }
+    if(!wasOn)return;
+    var blob=new Blob(state.chunks,{type:(state.chunks[0]&&state.chunks[0].type)||'audio/mp4'});
+    state.chunks=[];
+    var dur=Math.round((Date.now()-state.recStart)/1000);
+    if(!blob.size){ toastM('Recording empty hai — kuch record nahi hua','red'); return; }
+    state.pending={blob:blob,dur:dur,id:state.recId};
+    showPrompt();
+    uploadRec(blob,dur);
+  }
+  function uploadRec(blob,dur){
+    var st=$('recStatus'); if(st)st.textContent='☁ Recording sabke liye upload ho rahi hai…';
+    var fr=new FileReader();
+    fr.onload=function(){
+      var b64=String(fr.result||'').split(',')[1]||'';
+      api('/api/recupload',{room:S.room,from:S.me.id,id:state.recId,dur:dur,data:b64}).then(function(r){
+        if(st)st.textContent='✅ Recording upload ho gayi — sabko save ka prompt milega';
+      }).catch(function(){ if(st)st.textContent='⚠ Upload fail — ye recording sirf captain ke phone par save hogi'; });
+    };
+    fr.onerror=function(){ if(st)st.textContent='⚠ Upload fail — ye recording sirf captain ke phone par save hogi'; };
+    try{ fr.readAsDataURL(blob); }catch(e){ if(st)st.textContent='⚠ Upload fail — sirf captain ke phone par save hogi'; }
+  }
+  function toggleRec(){
+    if(!capOK()){ toastM('Ye sirf captain ke liye hai 👑','red'); return; }
+    if(state.recOn)recStop(false); else recStart();
+  }
+  window.__mtgRecReady=function(from,d){
+    if(!isMeeting())return;
+    if(from===S.me.id)return;
+    if(!d||!d.id)return;
+    state.pending={blob:null,id:d.id,dur:d.dur||0};
+    showPrompt();
+  };
+  function showPrompt(){ var p=$('savePrompt'); if(p)p.style.display='flex'; }
+  function hidePrompt(){ var p=$('savePrompt'); if(p)p.style.display='none'; }
+  function promptYes(){
+    var p=state.pending; hidePrompt(); if(!p)return;
+    state.pending=null;
+    if(p.blob){ dlBlob(p.blob,recName(p.blob.type)); toastM('✅ Recording download ho gayi 🎙'); return; }
+    toastM('⬇ Recording download ho rahi hai…');
+    fetch(apiBase()+'/api/recfile?room='+encodeURIComponent(S.room)+'&id='+encodeURIComponent(p.id)).then(function(r){
+      if(!r.ok)throw new Error('expired');
+      return r.blob();
+    }).then(function(b){
+      dlBlob(b,recName(b.type));
+      toastM('✅ Recording download ho gayi 🎙');
+    }).catch(function(){ toastM('Recording ab available nahi hai (10 min expire)','red'); });
+  }
+  function promptNo(){
+    state.pending=null; hidePrompt();
+    toastM('🗑 Recording save nahi ki — delete ho gayi','amber');
+  }
+  /* ---------- leave: meeting-end PDF + chat clear ---------- */
+  window.__mtgOnLeave=function(){
+    try{
+      if(S.joined&&isMeeting()){
+        if(state.recOn)recStop(true);
+        var items=state.brief&&state.brief.items, title=state.brief&&state.brief.title;
+        if(!items||!items.length){
+          var ta=$('capPointers');
+          if(ta&&ta.value.trim()){ items=ta.value.split('\n').map(function(x){return x.trim();}).filter(Boolean).slice(0,40); title='TAR Meeting Pointers'; }
+        }
+        if(items&&items.length){
+          try{
+            dlBlob(makePDF(title||'TAR Meeting Pointers',items),pdfName());
+            setTimeout(function(){ toastM('📄 Meeting pointers PDF download ho gayi ✅'); },600);
+          }catch(e){}
+        }
+      }
+    }catch(e){}
+    state.brief=null; state.pending=null;
+    try{ if(state.recOn)recStop(true); }catch(e){}
+    try{ S.messages={}; S.activeText='general'; if(window.renderChat)renderChat(); }catch(e){}
+    hidePrompt();
+  };
+  /* ---------- wires ---------- */
+  try{
+    var bp=$('btnSendPtr'); if(bp)bp.addEventListener('click',sendPointers);
+    var br=$('btnRec'); if(br)br.addEventListener('click',toggleRec);
+    var bc2=$('btnClearChat'); if(bc2)bc2.addEventListener('click',function(){
+      if(!capOK()){ toastM('Ye sirf captain ke liye hai 👑','red'); return; }
+      api('/api/control',{room:S.room,from:S.me.id,action:'clearChat',value:true}).then(function(){ toastM('🗑 Chat clear ho gayi'); }).catch(function(e){ toastM('Chat clear nahi hui: '+(e&&e.message?e.message:e),'red'); });
+    });
+    var sy=$('spYes'); if(sy)sy.addEventListener('click',promptYes);
+    var sn=$('spNo'); if(sn)sn.addEventListener('click',promptNo);
+  }catch(e){}
+  upd();
 })();
 </script>
 </body>

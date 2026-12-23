@@ -49,7 +49,7 @@ def get_room(code):
     if code not in rooms:
         rooms[code] = {"peers": {}, "events": [], "seq": 0,
                        "meta": {"locked": False, "captainOnly": False,
-                                "spectate": False, "priority": True}}
+                                "spectate": False, "priority": True}, "library": [], "music": None, "brief": None, "recs": {}}
     return rooms[code]
 
 def emit(room, ev):
@@ -152,6 +152,28 @@ class H(BaseHTTPRequestHandler):
             return self.send_json({"ok": True, "app": "THE ALL ROUNDERS",
                                     "rooms": len(rooms), "peers": n})
 
+        if path == "/api/recfile":
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            code = clean_room(q.get("room", "ALLROUNDERS"))
+            rid = q.get("id", "")
+            with lock:
+                room = get_room(code)
+                rec = (room.get("recs") or {}).get(rid)
+                fresh = bool(rec) and int(time.time()) - rec.get("ts", 0) <= 600
+                data = rec["data"] if fresh else b""
+            if not fresh:
+                return self.send_json({"error": "recording expired ya nahi mili"}, 404)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            try:
+                self.wfile.write(data)
+            except Exception:
+                pass
+            return
+
         if path == "/api/poll":
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             code = clean_room(q.get("room", "ALLROUNDERS"))
@@ -175,7 +197,7 @@ class H(BaseHTTPRequestHandler):
 
         # static files
         name = "index.html" if path in ("/", "") else path.lstrip("/")
-        if name not in ("index.html", "manifest.webmanifest", "README.md", "THE-ALL-ROUNDERS.apk", "logo.png"):
+        if name not in ("index.html", "manifest.webmanifest", "README.md", "THE-ALL-ROUNDERS.apk", "logo.png", "sunset3.jpg", "warroom.jpg", "cinema.jpg"):
             return self.send_json({"error": "not found"}, 404)
         f = ROOT / name
         if not f.exists():
@@ -184,6 +206,7 @@ class H(BaseHTTPRequestHandler):
         ctype = ("text/html; charset=utf-8" if name.endswith(".html")
                  else "application/manifest+json" if name.endswith("webmanifest")
                  else "image/png" if name.endswith(".png")
+                 else "image/jpeg" if name.endswith(".jpg")
                  else "application/vnd.android.package-archive" if name.endswith(".apk")
                  else "text/plain; charset=utf-8")
         self.send_response(200)
@@ -224,8 +247,19 @@ class H(BaseHTTPRequestHandler):
                 next_peer_num[0] += 1
                 room["peers"][pid] = {"id": pid, "name": name, "role": role, "seen": time.time()}
                 emit(room, {"type": "peer-joined", "peer": {"id": pid, "name": name, "role": role}})
+                _mus = None
+                _m = room.get("music")
+                if _m:
+                    if _m.get("act") == "play":
+                        _mus = {"act": "play", "kind": _m.get("kind"), "ref": _m.get("ref"),
+                                "title": _m.get("title"), "artist": _m.get("artist"), "by": _m.get("by"),
+                                "pos": round(float(_m.get("pos") or 0) + (time.time() - float(_m.get("ts") or time.time())), 2)}
+                    elif _m.get("act") == "pause":
+                        _mus = {"act": "cue", "kind": _m.get("kind"), "ref": _m.get("ref"),
+                                "title": _m.get("title"), "artist": _m.get("artist"), "by": _m.get("by"),
+                                "pos": float(_m.get("pos") or 0)}
                 return self.send_json({"id": pid, "room": code, "peers": peer_list(room),
-                                        "meta": room["meta"], "seq": room["seq"],
+                                        "meta": room["meta"], "seq": room["seq"], "music": _mus, "brief": room.get("brief"),
                                         "captainRejected": captain_rejected})
 
         if path == "/api/signal":
@@ -238,6 +272,38 @@ class H(BaseHTTPRequestHandler):
                     return self.send_json({"error": "not in room"}, 400)
                 if to != "all" and to not in room["peers"]:
                     return self.send_json({"error": "peer gone"}, 400)
+                if isinstance(payload, dict) and payload.get("kind") == "music":
+                    _d = payload.get("data") or {}
+                    _act = str(_d.get("act") or "")
+                    try:
+                        if _act == "play":
+                            room["music"] = {"act": "play", "kind": str(_d.get("kind") or "link")[:16],
+                                             "ref": str(_d.get("ref") or "")[:700], "title": str(_d.get("title") or "")[:120],
+                                             "artist": str(_d.get("artist") or "")[:80], "by": str(_d.get("by") or "")[:40],
+                                             "pos": float(_d.get("pos") or 0), "ts": time.time()}
+                        elif _act == "resume" and room.get("music"):
+                            room["music"]["act"] = "play"
+                            room["music"]["pos"] = float(_d.get("pos") or room["music"].get("pos") or 0)
+                            room["music"]["ts"] = time.time()
+                        elif _act == "pause" and room.get("music"):
+                            room["music"]["act"] = "pause"
+                            room["music"]["pos"] = float(_d.get("pos") or 0)
+                        elif _act == "seek" and room.get("music"):
+                            room["music"]["pos"] = float(_d.get("pos") or 0)
+                            room["music"]["ts"] = time.time()
+                        elif _act == "stop":
+                            room["music"] = None
+                    except Exception:
+                        pass
+                if isinstance(payload, dict) and payload.get("kind") == "brief" and (room["peers"].get(frm) or {}).get("role") in PRIVILEGED:
+                    _d = payload.get("data") or {}
+                    if _d.get("act") == "pointers":
+                        try:
+                            _items = [str(x)[:300] for x in (_d.get("items") or [])][:40]
+                            if _items:
+                                room["brief"] = {"items": _items, "title": str(_d.get("title") or "Meeting Pointers")[:80], "ts": _d.get("ts") or int(time.time() * 1000)}
+                        except Exception:
+                            pass
                 emit(room, {"type": "signal", "from": frm, "to": to, "payload": payload})
             return self.send_json({"ok": True})
 
@@ -270,6 +336,10 @@ class H(BaseHTTPRequestHandler):
                         room["peers"].pop(target)
                         emit(room, {"type": "control", "action": "kick", "value": {"id": target}, "by": p["name"]})
                     return self.send_json({"ok": True})
+                if action == "clearChat":
+                    room["events"] = [e for e in room["events"] if e.get("type") != "chat"]
+                    emit(room, {"type": "control", "action": "chatCleared", "value": True, "by": p["name"]})
+                    return self.send_json({"ok": True})
                 if action == "forceMute":
                     v = raw_value if isinstance(raw_value, dict) else {}
                     emit(room, {"type": "control", "action": "forceMute",
@@ -280,6 +350,39 @@ class H(BaseHTTPRequestHandler):
                     room["meta"][action] = value
                 emit(room, {"type": "control", "action": action, "value": value, "by": p["name"]})
             return self.send_json({"ok": True, "meta": room["meta"]})
+
+        if path == "/api/recupload":
+            import base64 as _b64
+            rid = str(body.get("id") or "")[:48]
+            try:
+                dur = int(body.get("dur") or 0)
+            except Exception:
+                dur = 0
+            with lock:
+                room = get_room(code)
+                p = room["peers"].get(body.get("from"))
+                if not p or p["role"] not in PRIVILEGED:
+                    return self.send_json({"error": "sirf captain recording bhej sakta hai"}, 403)
+                if not rid:
+                    return self.send_json({"error": "id missing"}, 400)
+                try:
+                    raw = _b64.b64decode(str(body.get("data") or ""))
+                except Exception:
+                    return self.send_json({"error": "bad data"}, 400)
+                if not raw:
+                    return self.send_json({"error": "empty recording"}, 400)
+                if len(raw) > 12 * 1024 * 1024:
+                    return self.send_json({"error": "recording bahut badi hai"}, 413)
+                recs = room.setdefault("recs", {})
+                recs[rid] = {"data": raw, "dur": dur, "ts": int(time.time())}
+                for _k in list(recs.keys()):
+                    if _k != rid and int(time.time()) - recs[_k].get("ts", 0) > 600:
+                        recs.pop(_k, None)
+                while len(recs) > 3:
+                    recs.pop(next(iter(recs)), None)
+                emit(room, {"type": "signal", "from": body.get("from"), "to": "all",
+                            "payload": {"kind": "recReady", "data": {"id": rid, "dur": dur, "size": len(raw)}}})
+            return self.send_json({"ok": True, "size": len(raw)})
 
         if path == "/api/google-login":
             id_token = body.get("idToken") or ""
@@ -306,6 +409,48 @@ class H(BaseHTTPRequestHandler):
             _cap_env = os.environ.get("CAPTAIN_EMAIL", "").strip().lower()
             is_cap = bool(_cap_env) and str(info.get("email", "")).strip().lower() == _cap_env
             return self.send_json({"ok": True, "profile": prof, "isCaptain": is_cap})
+
+        if path == "/api/library":
+            act = body.get("action")
+            frm = body.get("from")
+            _cap_ok = False
+            if act == "del" and body.get("idToken"):
+                _ce = os.environ.get("CAPTAIN_EMAIL", "").strip().lower()
+                if _ce:
+                    try:
+                        _info = google_verify(str(body.get("idToken")))
+                        _cap_ok = str(_info.get("email", "")).strip().lower() == _ce
+                    except Exception:
+                        _cap_ok = False
+            with lock:
+                room = get_room(code)
+                prune(room)
+                if frm not in room["peers"]:
+                    return self.send_json({"error": "not in room"}, 400)
+                lib = room.setdefault("library", [])
+                if act == "list":
+                    return self.send_json({"ok": True, "library": lib})
+                if act == "add":
+                    e = body.get("entry") or {}
+                    title = str(e.get("title") or "")[:120].strip()
+                    kind = str(e.get("kind") or "link")[:16]
+                    ref = str(e.get("ref") or "")[:700].strip()
+                    if not title or not ref or kind not in ("saavn", "youtube", "link"):
+                        return self.send_json({"error": "bad entry"}, 400)
+                    if any(x.get("kind") == kind and x.get("ref") == ref for x in lib):
+                        return self.send_json({"ok": True, "library": lib, "dup": True})
+                    lib.append({"eid": "s" + str(int(time.time() * 1000))[-9:], "title": title,
+                                "artist": str(e.get("artist") or "")[:80], "kind": kind, "ref": ref,
+                                "by": room["peers"][frm]["name"], "ts": int(time.time())})
+                    if len(lib) > 300:
+                        del lib[0:len(lib) - 300]
+                    return self.send_json({"ok": True, "library": lib})
+                if act == "del":
+                    if not _cap_ok:
+                        return self.send_json({"error": "captain only"}, 403)
+                    room["library"] = [x for x in lib if x.get("eid") != str(body.get("eid") or "")]
+                    return self.send_json({"ok": True, "library": room["library"]})
+                return self.send_json({"error": "bad action"}, 400)
 
         if path == "/api/leave":
             pid = body.get("id")

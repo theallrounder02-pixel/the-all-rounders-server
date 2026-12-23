@@ -496,16 +496,8 @@ body.captain .cap-only{display:inline-flex!important;gap:6px;margin-left:auto}
 
       <div class="stage-wrap">
         <div class="badges vc-badges" id="roomBadges"></div>
-        <div id="featSpeaker" class="featv" style="display:none">
-          <div class="feat-discwrap">
-            <span class="spkringv"></span><span class="spkringv d2v"></span>
-            <div class="dpv on"><div class="discv"><span class="ltv" id="featInit">RK</span></div></div>
-          </div>
-          <div class="feat-namev" id="featName">—</div>
-          <div class="monov feat-spkv">● SPEAKING</div>
-          <div class="wf-bigv" id="featWave"></div>
-        </div>
         <div class="stage" id="stageGrid"></div>
+        <div class="swv" id="speakWave"></div>
         <div class="quickrow" id="quickRow"></div>
       </div>
 
@@ -538,7 +530,7 @@ body.captain .cap-only{display:inline-flex!important;gap:6px;margin-left:auto}
           <div class="ctrl"><button onclick="leaveRoom(false)" title="Leave room" style="background:rgba(225,29,46,.92);border-color:transparent;color:#fff">📞</button><span>Leave</span></div>
         </div>
         <div id="notifBanner" style="display:none;align-items:center;gap:8px;background:var(--panel2);border:1px solid #b3541e;border-radius:12px;padding:8px 12px;margin-bottom:8px"><span style="font-size:11px;flex:1">🔔 Notification <b>band</b> hai — iske bina notification bar mein Mute/Deafen controls nahi dikhenge.</span><button class="mini-btn" style="flex:none" onclick="if(window.TarNotif&&TarNotif.requestNotif)TarNotif.requestNotif()">Allow karo</button></div>
-        <div id="musicBar" style="display:none;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--gold);border-radius:12px;padding:8px 12px;margin-bottom:8px"><span style="font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="musicNowTitle"></span><button class="mini-btn" onclick="toggleMusicPanel(true)">🎵</button></div>
+        <div id="musicBar" style="display:none;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--gold);border-radius:12px;padding:8px 12px;margin-bottom:8px"><span style="font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="musicNowTitle"></span><button class="mini-btn" onclick="musicStop()" title="Gaana band karo">⏹</button><button class="mini-btn" onclick="toggleMusicPanel(true)">🎵</button></div>
         <div class="dock-note" id="dockNote"><kbd>SPACE</kbd> push-to-talk • <kbd>M</kbd> mute • <kbd>D</kbd> deafen • same Wi-Fi or internet — voice goes device-to-device (WebRTC)</div>
       </div></div>
     </section>
@@ -693,7 +685,7 @@ function apiBase(){
   if(isApk()) return 'https://the-all-rounders-server.onrender.com';
   return '';
 }
-window.__TarBuild='b-20261223-142';
+window.__TarBuild='b-20261223-143';
 /* APK auto-update: bundled page pehle khulta hai (instant, offline-ready).
    Server par naya build ho toh naya page server se laakar isi jagah laga deta hai — reinstall nahi padta. */
 (function tarAutoUpdate(){
@@ -858,6 +850,7 @@ async function joinRoom(roomOverride){
 }
 async function leaveRoom(switching){
   try{ if(window.__mtgOnLeave)window.__mtgOnLeave(); }catch(e){}
+  try{ if(window.__musicLeaveCleanup)window.__musicLeaveCleanup(); }catch(e){}
   if(S.joined && S.me.id){
     try{ await api('/api/leave',{room:S.room,id:S.me.id}); }catch(e){}
   }
@@ -1168,13 +1161,12 @@ setInterval(()=>{
     }
   }
   try{
-    const fs=document.getElementById('featSpeaker');
-    if(fs){
-      if(!fs.dataset.built){ fs.dataset.built='1'; const w=document.getElementById('featWave'); if(w){ let bh=''; for(let i=0;i<33;i++){ const hh=8+Math.floor(Math.random()*70); bh+='<i style="height:'+hh+'px;animation-delay:'+((i*0.09)%1).toFixed(2)+'s;animation-duration:'+(0.78+(i%6)*0.09).toFixed(2)+'s"></i>'; } w.innerHTML=bh; } }
+    const sw=document.getElementById('speakWave');
+    if(sw){
+      if(!sw.dataset.built){ sw.dataset.built='1'; let bh=''; for(let k=0;k<33;k++){ const hh=8+Math.floor(Math.random()*62); bh+='<i style="height:'+hh+'px;animation-delay:'+((k*0.09)%1).toFixed(2)+'s;animation-duration:'+(0.78+(k%6)*0.09).toFixed(2)+'s"></i>'; } sw.innerHTML=bh; }
       let act=null;
       for(const p of S.peers.values()){ const mt=p.id===S.me.id?!effectiveMicOn():(p.localMute||p.role==='Spectator'||(S.meta.captainOnly&&!PRIV.includes(p.role))); if(p.speaking&&!mt){ act=p; break; } }
-      if(act){ fs.style.display=''; const ini=((act.name||'?').trim().split(/\s+/).map(function(w2){return w2[0];}).slice(0,2).join('').toUpperCase())||'?'; const fi=document.getElementById('featInit'); if(fi)fi.textContent=ini; const fn=document.getElementById('featName'); if(fn)fn.textContent=act.name+(act.id===S.me.id?' (You)':''); }
-      else fs.style.display='none';
+      sw.classList.toggle('live', !!act);
     }
   }catch(e){}
   renderBadges();
@@ -2331,6 +2323,7 @@ function googleLogout(){
   var audioEl=null, ytPlayer=null, ytReady=false, ytPending=null, ytLoading=false;
   var state={title:'',artist:'',kind:'',ref:'',paused:true,by:''};
   var lastSync={pos:0,ts:0,playing:false};
+  var leaveSuppress=0;
   function aud(){ if(!audioEl)audioEl=$('musicAudio'); return audioEl; }
   function curPos(){ try{ if(state.kind==='youtube'&&ytPlayer&&ytPlayer.getCurrentTime)return ytPlayer.getCurrentTime()||0; var a=aud(); return (a&&a.currentTime)||0; }catch(e){return 0;} }
   function setBar(){
@@ -2338,7 +2331,7 @@ function googleLogout(){
     var has=!!state.title;
     if(bar)bar.style.display=has?'flex':'none';
     var txt=state.title+(state.artist?' — '+state.artist:'')+(state.by?'  •  by '+state.by:'');
-    if(t)t.textContent='🎵 '+txt;
+    if(t)t.textContent=has?'🎵 '+txt:'';
     if(np)np.textContent=has?txt:'— koi gaana nahi chal raha';
     if(pb)pb.textContent=state.paused?'▶':'⏸';
   }
@@ -2359,6 +2352,7 @@ function googleLogout(){
   }
   function applyMusic(m){
     if(!m||!m.act)return;
+    if((m.act==='play'||m.act==='cue')&&m.ts&&m.ts*1000<leaveSuppress)return;
     try{
       if(m.act==='play'){
         state.title=m.title||'Song'; state.artist=m.artist||''; state.kind=m.kind||'link'; state.ref=m.ref||''; state.by=m.by||''; state.paused=false;
@@ -2411,7 +2405,22 @@ function googleLogout(){
     if(state.paused)bcast({act:'resume',pos:curPos(),ts:Date.now()});
     else bcast({act:'pause',pos:curPos()});
   };
-  window.musicStop=function(){ bcast({act:'stop'}); };
+  window.musicStop=function(){ leaveSuppress=Date.now(); bcast({act:'stop'}); };
+  window.__musicLeaveCleanup=function(){
+    leaveSuppress=Date.now();
+    try{
+      var _p=(S&&S.peers&&S.me&&S.peers.get(S.me.id))||null;
+      var _role=(_p&&_p.role)||(S&&S.me&&S.me.role)||'';
+      var _mine=!!state.title&&(state.by===((S&&S.me&&S.me.name)||'')||_role==='Captain / IGL');
+      if(_mine)bcast({act:'stop'});
+    }catch(e){}
+    try{
+      if(ytPlayer&&ytPlayer.stopVideo)ytPlayer.stopVideo();
+      var a=aud(); if(a){ try{a.pause();}catch(e){} try{a.removeAttribute('src'); a.load();}catch(e){} }
+    }catch(e){}
+    state.title=''; state.artist=''; state.ref=''; state.kind=''; state.paused=true; lastSync.playing=false;
+    try{ setBar(); }catch(e){}
+  };
   window.musicSync=function(){
     if(!lastSync.playing){ toast2('Sync ke liye gaana playing hona chahiye','amber'); return; }
     var expected=lastSync.pos+(Date.now()-lastSync.ts)/1000;
@@ -2529,9 +2538,9 @@ function googleLogout(){
 })();
 </script>
 <style>
-#view-stage{background:linear-gradient(180deg,rgba(16,10,2,.66),rgba(10,6,1,.80) 55%,rgba(6,4,1,.90)),url(cinema.jpg) center/cover no-repeat;}
-#view-stage.stage-lobby{background:linear-gradient(180deg,rgba(20,12,2,.42),rgba(12,7,1,.55) 45%,rgba(8,5,1,.88)),url(sunset3.jpg) center 22%/cover no-repeat;}
-#view-stage.meeting{background:linear-gradient(180deg,rgba(7,9,14,.72),rgba(5,7,11,.86) 55%,rgba(3,5,8,.94)),url(warroom.jpg) center/cover no-repeat;}
+#view-stage{background:linear-gradient(180deg,rgba(16,10,2,.42),rgba(10,6,1,.60) 55%,rgba(6,4,1,.82)),url(cinema.jpg) center/cover no-repeat;}
+#view-stage.stage-lobby{background:linear-gradient(180deg,rgba(20,12,2,.14),rgba(12,7,1,.28) 45%,rgba(8,5,1,.80)),url(sunset3.jpg) center 22%/cover no-repeat;}
+#view-stage.meeting{background:linear-gradient(180deg,rgba(7,9,14,.46),rgba(5,7,11,.64) 55%,rgba(3,5,8,.84)),url(warroom.jpg) center/cover no-repeat;}
 .roomchips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;grid-column:1/-1}
 .rchip{flex:1;min-width:130px;padding:9px 10px;border-radius:999px;border:1px solid rgba(212,175,55,.55);background:rgba(20,14,4,.55);color:#e9d9ae;font-weight:800;letter-spacing:.5px;font-size:12px;cursor:pointer}
 .rchip.sel{background:linear-gradient(135deg,#b8862f,#e8c568);color:#241703;border-color:#e8c568}
@@ -2660,6 +2669,14 @@ function googleLogout(){
 .cp-botrowv>span{font-size:10.5px;color:#9A958A;flex:1}
 #capPanel .cp-clear{margin:0;background:rgba(225,29,46,.12);border:1px solid rgba(255,90,90,.4);color:#FF8A8A;font-size:10.5px;font-weight:800;padding:6px 10px;border-radius:999px;cursor:pointer;text-decoration:none;flex:none}
 
+
+/* speaking waveform strip (replaces featured disc) */
+.swv{display:flex;align-items:flex-end;gap:3px;justify-content:center;height:46px;margin-top:18px;opacity:.35;transition:opacity .35s}
+.swv i{width:4px;border-radius:3px;background:linear-gradient(180deg,#F7E08B,#D4AF37 60%,#8A6D2F);transform-origin:center;transition:transform .3s}
+.swv:not(.live) i{transform:scaleY(.25)}
+.swv.live{opacity:1}
+.swv.live i{animation:wavev 1.05s ease-in-out infinite;box-shadow:0 0 7px rgba(212,175,55,.4)}
+
 </style>
 <div id="savePrompt"><div class="sp-card">
 <h3>🎙 Meeting Recording</h3>
@@ -2742,11 +2759,23 @@ function googleLogout(){
     pdf+='trailer\n<< /Size '+count+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
     return new Blob([pdf],{type:'application/pdf'});
   }
-  function dlBlob(blob,name){
+  function anchorDl(blob,name){
     var url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url; a.download=name; document.body.appendChild(a); a.click();
     setTimeout(function(){ try{URL.revokeObjectURL(url);}catch(e){} a.remove(); },5000);
   }
+  function dlBlob(blob,name){
+    try{
+      if(window.TarFiles&&TarFiles.saveBase64&&blob){
+        var fr=new FileReader();
+        fr.onload=function(){ try{ TarFiles.saveBase64(name, blob.type||'application/octet-stream', String(fr.result||'').split(',')[1]||''); }catch(e){ anchorDl(blob,name); } };
+        fr.onerror=function(){ anchorDl(blob,name); };
+        fr.readAsDataURL(blob); return;
+      }
+    }catch(e){}
+    anchorDl(blob,name);
+  }
+  window.__tarFileSaved=function(name,ok){ try{ toastM(ok?('✅ File save ho gayi: '+name):('⚠ File save nahi hui: '+name), ok?'green':'red'); }catch(e){} };
   function pdfName(){ return 'TAR-Meeting-Pointers-'+stamp()+'.pdf'; }
   function recName(type){
     var ext='m4a';
@@ -2838,10 +2867,10 @@ function googleLogout(){
     fr.onload=function(){
       var b64=String(fr.result||'').split(',')[1]||'';
       api('/api/recupload',{room:S.room,from:S.me.id,id:state.recId,dur:dur,data:b64}).then(function(r){
-        if(st)st.textContent='✅ Recording upload ho gayi — sabko save ka prompt milega';
-      }).catch(function(){ if(st)st.textContent='⚠ Upload fail — ye recording sirf captain ke phone par save hogi'; });
+        if(st)st.textContent='✅ Recording upload ho gayi — sabko save ka prompt milega'; toastM('☁ Recording upload ho gayi — sabko save prompt jayega');
+      }).catch(function(){ if(st)st.textContent='⚠ Upload fail — ye recording sirf captain ke phone par save hogi'; toastM('⚠ Recording upload fail — sirf captain ke phone par save hogi','red'); });
     };
-    fr.onerror=function(){ if(st)st.textContent='⚠ Upload fail — ye recording sirf captain ke phone par save hogi'; };
+    fr.onerror=function(){ if(st)st.textContent='⚠ Upload fail — ye recording sirf captain ke phone par save hogi'; toastM('⚠ Recording upload fail — sirf captain ke phone par save hogi','red'); };
     try{ fr.readAsDataURL(blob); }catch(e){ if(st)st.textContent='⚠ Upload fail — sirf captain ke phone par save hogi'; }
   }
   function toggleRec(){

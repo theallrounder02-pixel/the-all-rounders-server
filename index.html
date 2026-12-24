@@ -697,7 +697,7 @@ function apiBase(){
   if(isApk()) return 'https://the-all-rounders-server.onrender.com';
   return '';
 }
-window.__TarBuild='b-20261223-149';
+window.__TarBuild='b-20261223-150';
 /* APK auto-update: bundled page pehle khulta hai (instant, offline-ready).
    Server par naya build ho toh naya page server se laakar isi jagah laga deta hai — reinstall nahi padta. */
 (function tarAutoUpdate(){
@@ -871,6 +871,7 @@ async function leaveRoom(switching){
   for(const [id,pc] of S.pcs){ try{pc.close()}catch(e){} }
   S.pcs.clear(); S.streams.clear(); S.analysers.clear(); S.iceQ.clear(); S.peers.clear();
   $('remoteAudios').innerHTML='';
+  try{ peerGains.forEach(function(g){try{g.src.disconnect();}catch(e){}try{g.gain.disconnect();}catch(e){}}); peerGains.clear(); }catch(e){}
   if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
   if(!switching){
     $('joinBanner').style.display=''; $('connectedBar').classList.remove('show');
@@ -888,6 +889,7 @@ function startPolling(){
 }
 async function pollOnce(){
   if(!S.joined||pollInFlight) return; pollInFlight=true;
+  window.__pollN=(window.__pollN||0)+1; if(window.__pollN%3===0){ try{sendPresence();}catch(e){} }
   const t0=performance.now();
   try{
     const d=await api('/api/poll?room='+encodeURIComponent(S.room)+'&id='+S.me.id+'&since='+S.since);
@@ -963,6 +965,7 @@ function createPC(peer,isInitiator){
   try{ if(!pc.getTransceivers().some(t=>t.kind==='video')) pc.addTransceiver('video',{direction:'sendrecv'}); }catch(e){}
   pc.ontrack=e=>{
     stream.addTrack(e.track);
+    if(e.track.kind==='audio'){ try{ensurePeerPlayback(peer.id,stream);}catch(err){} }
     if(e.track.kind==='audio' && !S.analysers.has(peer.id)){
       try{ const src=actx.createMediaStreamSource(new MediaStream([e.track])); const an=actx.createAnalyser(); an.fftSize=256; src.connect(an); S.analysers.set(peer.id,an);}catch(err){}
     }
@@ -982,8 +985,9 @@ function createPC(peer,isInitiator){
 }
 async function negotiate(peerId){
   const pc=S.pcs.get(peerId); if(!pc)return;
+  if(pc._neg||pc.signalingState!=='stable'){ pc._wantNeg=true; return; }
   try{ pc._neg=true; const offer=await pc.createOffer(); await pc.setLocalDescription(offer); sendSignal(peerId,'offer',{type:offer.type,sdp:offer.sdp}); }
-  catch(e){console.warn(e)} finally{pc._neg=false;}
+  catch(e){console.warn(e); try{pc._wantNeg=true;}catch(_){}} finally{pc._neg=false;}
 }
 async function sendSignal(to,kind,data){
   if(!S.joined) return;
@@ -994,8 +998,10 @@ async function handleSignal(from,payload){
   const {kind,data}=payload;
   let peer=S.peers.get(from);
   if(kind==='presence'){
-    if(peer){ peer.camOn=!!data.camOn; var _wasSh=peer.sharing; peer.sharing=!!data.sharing; peer.deafened=!!data.deafened; peer._pres=true;
-      if(peer.sharing&&!_wasSh){ try{ toast('🖥 <b>'+escapeHtml(peer.name)+'</b> screen share kar rahe hain — unki tile pe tap karke bada dekho','green'); }catch(e){} }
+    if(peer){ var _chg=(peer.camOn!==!!data.camOn)||(peer.sharing!==!!data.sharing)||(peer.deafened!==!!data.deafened); peer.camOn=!!data.camOn; var _wasSh=peer.sharing; peer.sharing=!!data.sharing; peer.deafened=!!data.deafened; peer._pres=true;
+      if(peer.sharing&&!_wasSh){ peer._screenOff=false; try{ toast('🖥 <b>'+escapeHtml(peer.name)+'</b> screen share kar rahe hain — unki tile pe tap karke bada dekho','green'); }catch(e){} }
+      if(!peer.sharing&&_wasSh) peer._screenOff=true;
+      if(!_chg) return;
     }
     renderStage(); return;
   }
@@ -1031,6 +1037,7 @@ async function flushIce(peerId){
 }
 function closePeer(id){
   const pc=S.pcs.get(id); if(pc){try{pc.close()}catch(e){} S.pcs.delete(id);}
+  try{ var _pg=peerGains.get(id); if(_pg){ try{_pg.src.disconnect();}catch(e){} try{_pg.gain.disconnect();}catch(e){} peerGains.delete(id); } }catch(e){}
   S.streams.delete(id); S.analysers.delete(id); S.iceQ.delete(id);
   const a=document.querySelector('audio[data-peer="'+id+'"]'); if(a)a.remove();
 }
@@ -1076,7 +1083,8 @@ async function startMicStream(){
     cleanAnalyser=actx.createAnalyser(); cleanAnalyser.fftSize=256;
     const dest=actx.createMediaStreamDestination();
     monitorGain=actx.createGain(); monitorGain.gain.value=S.monitor/100;
-    src.connect(hp); hp.connect(rawAnalyser); rawAnalyser.connect(gateGain); gateGain.connect(cleanAnalyser); cleanAnalyser.connect(comp); comp.connect(dest); comp.connect(monitorGain); monitorGain.connect(actx.destination);
+    const makeup=actx.createGain(); makeup.gain.value=2.6;
+    src.connect(hp); hp.connect(rawAnalyser); rawAnalyser.connect(gateGain); gateGain.connect(cleanAnalyser); cleanAnalyser.connect(comp); comp.connect(makeup); makeup.connect(dest); comp.connect(monitorGain); monitorGain.connect(actx.destination);
     micStreamOut=dest.stream; micTrack=dest.stream.getAudioTracks()[0];
     try{ if(actx.state==='suspended') await actx.resume(); }catch(e){}
   }catch(e){
@@ -1084,6 +1092,8 @@ async function startMicStream(){
   }
   demoMode=false;
   populateDevices(); startMeterLoop(); applyMicTrack(); updateMicUI();
+  try{ peerGains.forEach(function(g){try{g.src.disconnect();}catch(e){}try{g.gain.disconnect();}catch(e){}}); peerGains.clear(); }catch(e){}
+  try{ if(typeof S!=='undefined'&&S.streams)S.streams.forEach(function(st,pid){ ensurePeerPlayback(pid,st); }); }catch(e){}
   return micStreamOut;
 }
 async function initMicOnly(){
@@ -1105,15 +1115,16 @@ function startMeterLoop(){
       const passes=_gateOpen;
       cleanDb=effectiveMicOn()&&passes?Math.max(-72,rawDb-(100-S.ai)*0.2):-72;
       if(gateGain&&actx){
-        const floor=S.noise?Math.max(0.015,0.12-(S.ai/100)*0.10):1;
+        const floor=S.noise?Math.max(0.15,0.38-(S.ai/100)*0.30):1;
         const open=!S.noise||(passes&&permittedToTalk());
         gateGain.gain.setTargetAtTime(open?1:floor,actx.currentTime,open?0.008:0.06);
       }
-      drawWave(a,true);
+      if(!document.hidden)drawWave(a,true);
     }
-    drawMeters();
-    requestAnimationFrame(tick);
-  }; tick();
+    if(!document.hidden)drawMeters();
+  };
+  tick();
+  setInterval(tick,50);
 }
 let _gateOpen=false,_gateLastUp=0;
 let _demoT=null;
@@ -1289,9 +1300,38 @@ function updateMicUI(){
   $('micStateLabel').textContent=!S.joined?'NOT CONNECTED':(micTrack?'MIC LIVE • AI NC '+(S.noise?'ON':'OFF'):'LISTEN ONLY');
   refreshControls();
 }
+var peerGains=new Map();
+var peerVolStore={}; try{ peerVolStore=JSON.parse(localStorage.getItem('tar_peer_vol')||'{}'); }catch(e){}
+function getPeerVol(id){ var v=peerVolStore[id]; return (typeof v==='number'&&isFinite(v))?Math.max(0,Math.min(2,v)):1; }
+function setPeerVol(id,v){ v=Math.max(0,Math.min(2,v)); peerVolStore[id]=v; try{localStorage.setItem('tar_peer_vol',JSON.stringify(peerVolStore));}catch(e){} applyPeerVol(id); }
+function applyPeerVol(id){
+  var v=getPeerVol(id); var g=null; try{g=peerGains.get(id);}catch(e){}
+  var a=document.querySelector('audio[data-peer="'+id+'"]');
+  if(g&&g.gain){ try{g.gain.gain.value=S.deafened?0:v;}catch(e){} if(a){a.muted=true;} }
+  else if(a){ try{a.volume=Math.min(1,v);}catch(e){} a.muted=!!S.deafened||v<=0.001; }
+}
+function ensurePeerPlayback(id,stream){
+  if(!stream)return;
+  var a=document.querySelector('audio[data-peer="'+id+'"]');
+  try{
+    var ex=peerGains.get(id);
+    if(ex&&typeof actx!=='undefined'&&actx&&ex.ctx===actx){ applyPeerVol(id); return; }
+    if(ex){ try{ex.src.disconnect();}catch(e){} try{ex.gain.disconnect();}catch(e){} peerGains.delete(id); }
+    if(typeof actx!=='undefined'&&actx&&actx.state!=='closed'){
+      var src=actx.createMediaStreamSource(stream);
+      var gn=actx.createGain(); gn.gain.value=S.deafened?0:getPeerVol(id);
+      src.connect(gn); gn.connect(actx.destination);
+      peerGains.set(id,{src:src,gain:gn,ctx:actx});
+      if(a)a.muted=true;
+      return;
+    }
+  }catch(e){}
+  applyPeerVol(id);
+}
 function applyDeafen(){
   var d=!!S.deafened;
-  try{ document.querySelectorAll('#remoteAudios audio').forEach(function(a){ a.muted=d; a.volume=d?0:1; }); }catch(e){}
+  try{ peerGains.forEach(function(g,pid){ if(g&&g.gain)g.gain.gain.value=d?0:getPeerVol(pid); }); }catch(e){}
+  try{ document.querySelectorAll('#remoteAudios audio').forEach(function(a){ var pid=a.dataset.peer; if(peerGains.has(pid)){ a.muted=true; } else { a.muted=d; a.volume=d?0:Math.min(1,getPeerVol(pid)); } }); }catch(e){}
   try{ var ma=$('musicAudio'); if(ma)ma.muted=d; }catch(e){}
   try{ if(typeof monitorGain!=='undefined'&&monitorGain){ if(d)monitorGain.gain.value=0; else monitorGain.gain.value=(S.monitor||0)/100; } }catch(e){}
 }
@@ -1363,6 +1403,7 @@ async function switchVoiceChannel(id){
 }
 function renderStage(){
   const g=$('stageGrid'); if(!g)return;
+  if(window.__volDrag)return;
   const peers=displayPeers();
   let html='';
   // (screen share ab alag top-tile nahi — owner ki normal tile me hi live video dikhta hai, tap = bada view)
@@ -1381,7 +1422,10 @@ function renderStage(){
     const muted=isSelf?!effectiveMicOn():(p.localMute||p.deafened||p.role==='Spectator'||(S.meta.captainOnly&&!PRIV.includes(p.role)));
     const stream=S.streams.get(p.id);
     const streamHasVid=!!(stream&&stream.getVideoTracks&&stream.getVideoTracks().length>0);
-    const peerSharing=isSelf?!!S.sharing:!!(p.sharing||(!p._pres&&streamHasVid&&!p.camOn));
+    const vTracks=(stream&&stream.getVideoTracks)?stream.getVideoTracks():[];
+    const vidLive=vTracks.some(t=>t.readyState==='live'&&!t.muted);
+    const isScreenLabel=vTracks.some(t=>/canvas|screen|display/i.test(t.label||''));
+    const peerSharing=isSelf?!!S.sharing:!!(p.sharing||(!p._pres&&streamHasVid&&!p.camOn)||(isScreenLabel&&vidLive&&!p.camOn&&!p._screenOff));
     const hasVid=isSelf?((S.sharing&&screenStream)||(S.camOn&&camStream)):(streamHasVid&&(p.camOn||peerSharing));
     const selfMirrored=isSelf&&!!(S.sharing&&screenStream);
     return `<div class="tile ${isSelf?'self':''} ${p.speaking&&!muted?'speaking':''}" data-tile="${p.id}">
@@ -1392,6 +1436,7 @@ function renderStage(){
       <span class="tile-ping">${p.ping?p.ping+'ms':(isSelf?'YOU':'··')}</span>
       <span class="tile-tag"><span class="role ${ROLECLS[p.role]||''}">${escapeHtml((p.role||'Player').toUpperCase())}</span>${escapeHtml(p.name)}${isSelf?' (You)':''}${p.bot?' 🤖':''}</span>
       <span class="tile-mic ${muted?'muted':(p.speaking?'live':'')}">${muted?'🔇':'🎙'}</span>
+      ${!isSelf?`<div class="tile-vol"><span>🔊</span><input type="range" min="0" max="200" step="5" value="${Math.round(getPeerVol(p.id)*100)}" data-vol="${p.id}"><span class="tile-vol-pct" data-volpct="${p.id}">${Math.round(getPeerVol(p.id)*100)}%</span></div>`:''}
     </div>`}).join('');
   if(S.joined&&peers.length<=1&&!S.botsOn)
     html+=`<div class="tile wait-tile">⏳ Waiting for squad…<br>Send the invite link 🔗<br><span style="font-size:11px">Room: <b style="color:var(--gold)">${escapeHtml(S.room)}</b></span></div><div class="tile wait-tile">👥 Teammates appear here live<br>as they join</div>`;
@@ -1446,8 +1491,20 @@ function closeTheatre(){
 }
 function bindTheatreGrid(){
   var g=document.getElementById('stageGrid'); if(!g||g.__tarThBound)return; g.__tarThBound=true;
+  try{ if(!document.getElementById('tarVolCss')){ var _vs=document.createElement('style'); _vs.id='tarVolCss'; _vs.textContent='.tile-vol{position:absolute;left:8px;bottom:36px;z-index:6;display:flex;align-items:center;gap:4px;background:rgba(0,0,0,.55);border-radius:16px;padding:3px 8px}.tile-vol input{width:72px;accent-color:#c9a227;height:18px}.tile-vol span{font-size:11px;color:#f3d27a}.tile-vol-pct{min-width:32px}'; document.head.appendChild(_vs); } }catch(e){}
+  g.addEventListener('pointerdown',function(e){ try{ if(e.target.closest&&e.target.closest('[data-vol]'))window.__volDrag=true; }catch(err){} });
+  document.addEventListener('pointerup',function(){ if(window.__volDrag){ window.__volDrag=false; try{renderStage();}catch(e){} } });
+  g.addEventListener('input',function(e){
+    try{
+      var inp=e.target.closest?e.target.closest('[data-vol]'):null; if(!inp)return;
+      var pid=inp.getAttribute('data-vol'); var v=parseInt(inp.value,10)/100;
+      setPeerVol(pid,v);
+      var pct=g.querySelector('[data-volpct="'+pid+'"]'); if(pct)pct.textContent=Math.round(v*100)+'%';
+    }catch(err){}
+  });
   g.addEventListener('click',function(e){
     try{
+      if(e.target.closest&&e.target.closest('input'))return;
       var eb=e.target.closest?e.target.closest('[data-expand]'):null;
       var tile=e.target.closest?e.target.closest('[data-tile]'):null;
       var pid=eb?eb.getAttribute('data-expand'):(tile?tile.getAttribute('data-tile'):null);
@@ -2365,11 +2422,11 @@ function googleLogout(){
       else if(st.indexOf('error:')===0){ var _wasShare=!!S.recScreenShare; S.recScreen=false; S._shareReq=false; _nativeClip=false; try{setClipBtn(false);}catch(e){} if(_wasShare)_shareStoppedUI(); toast2('🖥 Screen recording error: '+st.slice(6),'red'); }
     }catch(e){}
   };
-  var _shareCanvas=null,_shareCtx=null,_shareStream=null,_shareBusy=false;
+  var _shareCanvas=null,_shareCtx=null,_shareStream=null,_shareBusy=false,_shareTrack=null;
   function _ensureShareTrack(){
     if(!_shareCanvas){ _shareCanvas=document.createElement('canvas'); _shareCanvas.width=854; _shareCanvas.height=480; _shareCtx=_shareCanvas.getContext('2d'); }
-    if(!_shareStream){ _shareStream=_shareCanvas.captureStream(15); try{ screenStream=_shareStream; }catch(e){} }
-    return _shareStream.getVideoTracks()[0];
+    if(!_shareStream){ _shareStream=_shareCanvas.captureStream(0); try{ screenStream=_shareStream; }catch(e){} }
+    try{_shareTrack=_shareStream.getVideoTracks()[0];}catch(e){} return _shareTrack;
   }
   window.__tarScreenFrame=function(b64){
     try{
@@ -2384,6 +2441,7 @@ function googleLogout(){
           if(_shareCanvas.width!==nw||_shareCanvas.height!==nh){ _shareCanvas.width=nw; _shareCanvas.height=nh; }
           var tr=_ensureShareTrack();
           _shareCtx.drawImage(img,0,0,_shareCanvas.width,_shareCanvas.height);
+          try{ if(_shareTrack&&_shareTrack.requestFrame)_shareTrack.requestFrame(); }catch(e){}
           if(!S.sharing){
             S.sharing=true;
             replaceVideoTrack(tr,'screen').then(function(){ refreshControls(); renderStage(); sendPresence(); toast2('🖥 Screen live share shuru — squad ko dikh raha hai!','green'); }).catch(function(){});

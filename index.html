@@ -697,7 +697,7 @@ function apiBase(){
   if(isApk()) return 'https://the-all-rounders-server.onrender.com';
   return '';
 }
-window.__TarBuild='b-20261223-150';
+window.__TarBuild='b-20261223-151';
 /* APK auto-update: bundled page pehle khulta hai (instant, offline-ready).
    Server par naya build ho toh naya page server se laakar isi jagah laga deta hai — reinstall nahi padta. */
 (function tarAutoUpdate(){
@@ -832,6 +832,7 @@ async function joinRoom(roomOverride){
     if(typeof window!=='undefined'&&window.tarCaptainOn){try{await ensureCaptainToken();}catch(e){}}
     const res=await api('/api/join',{room,name,role,idToken:(typeof window!=='undefined'&&window.tarCaptainOn)?(function(){try{return localStorage.getItem('tar_idtoken')||'';}catch(e){return '';}})():''});
     S.me.id=res.id; S.room=res.room; S.since=res.seq; S.joined=true; S.meta=res.meta;
+    try{ S.deafened=false; S.muted=false; applyDeafen(); }catch(e){}
     if(res.captainRejected&&typeof window!=='undefined'&&window.tarCaptainOn){ try{ toast(res.captainRejected==='not_configured'?'👑 Captain verify fail: server par CAPTAIN_EMAIL set nahi hai — Render Environment me captain ki Gmail add karo (steps message me hain).':'👑 Captain verify fail: ye Google account captain nahi hai ya token expire ho gaya — sahi Google account se dobara login karke Join karo.','red'); }catch(e){} }
     S.peers=new Map();
     $('btnJoinMain').disabled=true; $('btnJoinMain').textContent='● Joined';
@@ -872,6 +873,9 @@ async function leaveRoom(switching){
   S.pcs.clear(); S.streams.clear(); S.analysers.clear(); S.iceQ.clear(); S.peers.clear();
   $('remoteAudios').innerHTML='';
   try{ peerGains.forEach(function(g){try{g.src.disconnect();}catch(e){}try{g.gain.disconnect();}catch(e){}}); peerGains.clear(); }catch(e){}
+  try{ S.deafened=false; S.muted=false; }catch(e){}
+  try{ closeTheatre(); }catch(e){}
+  try{ applyDeafen(); }catch(e){}
   if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
   if(!switching){
     $('joinBanner').style.display=''; $('connectedBar').classList.remove('show');
@@ -909,7 +913,7 @@ async function pollOnce(){
 }
 function handleEvent(ev){
   if(ev.type==='peer-joined' && ev.peer && ev.peer.id!==S.me.id){
-    const p=upsertPeer(ev.peer); discoverPeer(p);
+    const p=upsertPeer(ev.peer); try{ p.sharing=false; p.camOn=false; p.deafened=false; p._pres=false; p._screenOff=false; }catch(e){} discoverPeer(p);
     toast('👋 <b>'+ev.peer.name+'</b> ('+ev.peer.role+') joined the room','green');
   }else if(ev.type==='peer-left' && ev.id!==S.me.id){
     const p=S.peers.get(ev.id);
@@ -1083,8 +1087,8 @@ async function startMicStream(){
     cleanAnalyser=actx.createAnalyser(); cleanAnalyser.fftSize=256;
     const dest=actx.createMediaStreamDestination();
     monitorGain=actx.createGain(); monitorGain.gain.value=S.monitor/100;
-    const makeup=actx.createGain(); makeup.gain.value=2.6;
-    src.connect(hp); hp.connect(rawAnalyser); rawAnalyser.connect(gateGain); gateGain.connect(cleanAnalyser); cleanAnalyser.connect(comp); comp.connect(makeup); makeup.connect(dest); comp.connect(monitorGain); monitorGain.connect(actx.destination);
+    const makeup=actx.createGain(); makeup.gain.value=2.0;
+    src.connect(hp); hp.connect(rawAnalyser); rawAnalyser.connect(gateGain); gateGain.connect(cleanAnalyser); cleanAnalyser.connect(makeup); makeup.connect(comp); comp.connect(dest); comp.connect(monitorGain); monitorGain.connect(actx.destination);
     micStreamOut=dest.stream; micTrack=dest.stream.getAudioTracks()[0];
     try{ if(actx.state==='suspended') await actx.resume(); }catch(e){}
   }catch(e){
@@ -1108,14 +1112,15 @@ function startMeterLoop(){
       let s=0; for(let i=0;i<a.length;i++){const v=(a[i]-128)/128;s+=v*v}
       const rms=Math.sqrt(s/a.length);
       rawDb=rms>0?Math.max(-72,Math.round(20*Math.log10(rms))):-72;
-      const effGate=S.noise?Math.max(S.gate,-44):-72;
+      let effGate=-72;
+      if(S.noise){ if(rawDb<=_noiseFloorDb+2){_noiseFloorDb+=(rawDb-_noiseFloorDb)*0.06;}else{_noiseFloorDb+=(rawDb-_noiseFloorDb)*0.004;} effGate=Math.max(Math.max(S.gate,_noiseFloorDb+9),-48); if(effGate>-16)effGate=-16; }
       const _now=performance.now();
       if(rawDb>effGate){ _gateOpen=true; _gateLastUp=_now; }
       else if(_gateOpen&&rawDb<effGate-7&&_now-_gateLastUp>140){ _gateOpen=false; }
       const passes=_gateOpen;
       cleanDb=effectiveMicOn()&&passes?Math.max(-72,rawDb-(100-S.ai)*0.2):-72;
       if(gateGain&&actx){
-        const floor=S.noise?Math.max(0.15,0.38-(S.ai/100)*0.30):1;
+        const floor=S.noise?Math.max(0.06,0.24-(S.ai/100)*0.18):1;
         const open=!S.noise||(passes&&permittedToTalk());
         gateGain.gain.setTargetAtTime(open?1:floor,actx.currentTime,open?0.008:0.06);
       }
@@ -1126,7 +1131,7 @@ function startMeterLoop(){
   tick();
   setInterval(tick,50);
 }
-let _gateOpen=false,_gateLastUp=0;
+let _gateOpen=false,_gateLastUp=0,_noiseFloorDb=-62;
 let _demoT=null;
 function startDemoSim(){
   demoMode=true; if(_demoT)return;
@@ -1184,7 +1189,7 @@ setInterval(()=>{
     // remote volume + priority ducking
     if(p.id!==S.me.id){
       const a=document.querySelector('audio[data-peer="'+p.id+'"]');
-      if(a){ let v=p.localMute?0:(p.vol??85)/100; if(S.meta.priority&&privSpeaking&&!PRIV.includes(p.role)&&!p.speaking) v*=0.35; a.volume=Math.max(0,Math.min(1,v)); }
+      p._duck=!!(S.meta.priority&&privSpeaking&&!PRIV.includes(p.role)&&!p.speaking); applyPeerVolFull(p);
     }
   }
   try{
@@ -1248,7 +1253,7 @@ async function toggleCam(){
 async function toggleScreen(){
   // APK (WebView): getDisplayMedia unsupported hai -> native screen recorder fallback
   if(window.TarScreen){
-    if(S.recScreenShare||S.sharing){ try{TarScreen.stopShare();}catch(e){} return; }
+    if(S.recScreenShare||S.sharing){ S.sharing=false; S.recScreenShare=false; try{TarScreen.stopShare();}catch(e){} refreshControls(); renderStage(); sendPresence(); return; }
     if(S._shareReq){ return; }
     if(!S.joined){ toast('Join the room first.','amber'); return; }
     if(_nativeClip){ try{TarScreen.stopRecord();}catch(e){} try{stopVoiceMix();}catch(e){} _nativeClip=false; try{setClipBtn(false);}catch(e){} toast('🎬 Clip band (save ho gaya) — ab screen share shuru…'); }
@@ -1302,13 +1307,30 @@ function updateMicUI(){
 }
 var peerGains=new Map();
 var peerVolStore={}; try{ peerVolStore=JSON.parse(localStorage.getItem('tar_peer_vol')||'{}'); }catch(e){}
-function getPeerVol(id){ var v=peerVolStore[id]; return (typeof v==='number'&&isFinite(v))?Math.max(0,Math.min(2,v)):1; }
-function setPeerVol(id,v){ v=Math.max(0,Math.min(2,v)); peerVolStore[id]=v; try{localStorage.setItem('tar_peer_vol',JSON.stringify(peerVolStore));}catch(e){} applyPeerVol(id); }
+function getPeerVol(id){ var v=peerVolStore[id]; if(typeof v!=='number'){ try{ var _p=S.peers.get(id); if(_p&&_p.name&&typeof peerVolStore['n:'+_p.name]==='number')v=peerVolStore['n:'+_p.name]; }catch(e){} } return (typeof v==='number'&&isFinite(v))?Math.max(0,Math.min(2,v)):1; }
+function setPeerVol(id,v){ v=Math.max(0,Math.min(2,v)); peerVolStore[id]=v; try{ var _p2=S.peers.get(id); if(_p2&&_p2.name)peerVolStore['n:'+_p2.name]=v; }catch(e){} try{localStorage.setItem('tar_peer_vol',JSON.stringify(peerVolStore));}catch(e){} applyPeerVol(id); }
 function applyPeerVol(id){
+  try{ var _pm=S.peers.get(id); if(_pm){ applyPeerVolFull(_pm); return; } }catch(e){}
   var v=getPeerVol(id); var g=null; try{g=peerGains.get(id);}catch(e){}
   var a=document.querySelector('audio[data-peer="'+id+'"]');
   if(g&&g.gain){ try{g.gain.gain.value=S.deafened?0:v;}catch(e){} if(a){a.muted=true;} }
   else if(a){ try{a.volume=Math.min(1,v);}catch(e){} a.muted=!!S.deafened||v<=0.001; }
+}
+function applyPeerVolFull(p){
+  if(!p)return;
+  var id=p.id; var v=getPeerVol(id);
+  if(p.localMute)v=0;
+  else if(p._duck)v*=0.35;
+  var g=null; try{g=peerGains.get(id);}catch(e){}
+  var a=document.querySelector('audio[data-peer="'+id+'"]');
+  if(g&&g.gain){
+    var tgt=(S.deafened||v<=0.001)?0:v;
+    try{ if(g.ctx&&g.gain.gain.setTargetAtTime)g.gain.gain.setTargetAtTime(tgt,g.ctx.currentTime,0.03); else g.gain.gain.value=tgt; }catch(e){}
+    if(a)a.muted=true;
+  }else if(a){
+    try{a.volume=Math.max(0,Math.min(1,v));}catch(e){}
+    a.muted=!!S.deafened||v<=0.001;
+  }
 }
 function ensurePeerPlayback(id,stream){
   if(!stream)return;
@@ -1319,8 +1341,10 @@ function ensurePeerPlayback(id,stream){
     if(ex){ try{ex.src.disconnect();}catch(e){} try{ex.gain.disconnect();}catch(e){} peerGains.delete(id); }
     if(typeof actx!=='undefined'&&actx&&actx.state!=='closed'){
       var src=actx.createMediaStreamSource(stream);
+      var cmp=actx.createDynamicsCompressor(); cmp.threshold.value=-18; cmp.ratio.value=4; cmp.attack.value=0.004; cmp.release.value=0.18;
       var gn=actx.createGain(); gn.gain.value=S.deafened?0:getPeerVol(id);
-      src.connect(gn); gn.connect(actx.destination);
+      src.connect(cmp); cmp.connect(gn); gn.connect(actx.destination);
+      try{if(actx.state==='suspended')actx.resume();}catch(e){}
       peerGains.set(id,{src:src,gain:gn,ctx:actx});
       if(a)a.muted=true;
       return;
@@ -1425,7 +1449,7 @@ function renderStage(){
     const vTracks=(stream&&stream.getVideoTracks)?stream.getVideoTracks():[];
     const vidLive=vTracks.some(t=>t.readyState==='live'&&!t.muted);
     const isScreenLabel=vTracks.some(t=>/canvas|screen|display/i.test(t.label||''));
-    const peerSharing=isSelf?!!S.sharing:!!(p.sharing||(!p._pres&&streamHasVid&&!p.camOn)||(isScreenLabel&&vidLive&&!p.camOn&&!p._screenOff));
+    const peerSharing=isSelf?!!S.sharing:!!(p.sharing||(!p._pres&&(streamHasVid&&!p.camOn||(isScreenLabel&&vidLive))));
     const hasVid=isSelf?((S.sharing&&screenStream)||(S.camOn&&camStream)):(streamHasVid&&(p.camOn||peerSharing));
     const selfMirrored=isSelf&&!!(S.sharing&&screenStream);
     return `<div class="tile ${isSelf?'self':''} ${p.speaking&&!muted?'speaking':''}" data-tile="${p.id}">
@@ -1436,7 +1460,7 @@ function renderStage(){
       <span class="tile-ping">${p.ping?p.ping+'ms':(isSelf?'YOU':'··')}</span>
       <span class="tile-tag"><span class="role ${ROLECLS[p.role]||''}">${escapeHtml((p.role||'Player').toUpperCase())}</span>${escapeHtml(p.name)}${isSelf?' (You)':''}${p.bot?' 🤖':''}</span>
       <span class="tile-mic ${muted?'muted':(p.speaking?'live':'')}">${muted?'🔇':'🎙'}</span>
-      ${!isSelf?`<div class="tile-vol"><span>🔊</span><input type="range" min="0" max="200" step="5" value="${Math.round(getPeerVol(p.id)*100)}" data-vol="${p.id}"><span class="tile-vol-pct" data-volpct="${p.id}">${Math.round(getPeerVol(p.id)*100)}%</span></div>`:''}
+      ${(!isSelf&&!p.bot)?`<div class="tile-vol"><span>🔊</span><input type="range" min="0" max="200" step="5" value="${Math.round(getPeerVol(p.id)*100)}" data-vol="${p.id}"><span class="tile-vol-pct" data-volpct="${p.id}">${Math.round(getPeerVol(p.id)*100)}%</span></div>`:''}
     </div>`}).join('');
   if(S.joined&&peers.length<=1&&!S.botsOn)
     html+=`<div class="tile wait-tile">⏳ Waiting for squad…<br>Send the invite link 🔗<br><span style="font-size:11px">Room: <b style="color:var(--gold)">${escapeHtml(S.room)}</b></span></div><div class="tile wait-tile">👥 Teammates appear here live<br>as they join</div>`;
@@ -1531,8 +1555,8 @@ function renderMembers(){
       <span class="mact">${!isSelf&&!p.bot?`<button class="${p.localMute?'muted':''}" title="Mute/unmute ${escapeHtml(p.name)} locally" onclick="toggleLocalMute('${p.id}')">${p.localMute?'🔇':'🎙'}</button><button title="Volume" onclick="cycleVol('${p.id}')">🔊</button>`:''}</span>
     </div>`}).join('');
 }
-function toggleLocalMute(id){const p=S.peers.get(id); if(p){p.localMute=!p.localMute; renderMembers(); renderStage(); toast(p.localMute?'🔇 '+escapeHtml(p.name)+' muted on your device':'🎙 '+escapeHtml(p.name)+' unmuted');}}
-function cycleVol(id){const p=S.peers.get(id); if(p){p.vol=((p.vol??85)>=100?30:(p.vol??85)+25); renderMembers(); toast('🔊 '+escapeHtml(p.name)+' volume '+p.vol+'%');}}
+function toggleLocalMute(id){const p=S.peers.get(id); if(p){p.localMute=!p.localMute; applyPeerVol(id); renderMembers(); renderStage(); toast(p.localMute?'🔇 '+escapeHtml(p.name)+' muted on your device':'🎙 '+escapeHtml(p.name)+' unmuted');}}
+function cycleVol(id){const p=S.peers.get(id); if(p){var seq=[0,0.5,1,1.5,2]; var cur=getPeerVol(id); var nx=seq.find(function(x){return x>cur+0.01;}); if(nx===undefined)nx=0; setPeerVol(id,nx); p.vol=Math.round(nx*100); renderMembers(); renderStage(); toast('🔊 '+escapeHtml(p.name)+' volume '+Math.round(nx*100)+'%');}}
 function renderQuick(){
   const chips=[
     {l:'AI Noise Cancel',on:S.noise,fn:'quickToggleNoise()'},
@@ -2422,7 +2446,7 @@ function googleLogout(){
       else if(st.indexOf('error:')===0){ var _wasShare=!!S.recScreenShare; S.recScreen=false; S._shareReq=false; _nativeClip=false; try{setClipBtn(false);}catch(e){} if(_wasShare)_shareStoppedUI(); toast2('🖥 Screen recording error: '+st.slice(6),'red'); }
     }catch(e){}
   };
-  var _shareCanvas=null,_shareCtx=null,_shareStream=null,_shareBusy=false,_shareTrack=null;
+  var _shareCanvas=null,_shareCtx=null,_shareStream=null,_shareBusy=false,_shareTrack=null,_shareBusyTs=0,_shareLastImg=null;
   function _ensureShareTrack(){
     if(!_shareCanvas){ _shareCanvas=document.createElement('canvas'); _shareCanvas.width=854; _shareCanvas.height=480; _shareCtx=_shareCanvas.getContext('2d'); }
     if(!_shareStream){ _shareStream=_shareCanvas.captureStream(0); try{ screenStream=_shareStream; }catch(e){} }
@@ -2430,8 +2454,9 @@ function googleLogout(){
   }
   window.__tarScreenFrame=function(b64){
     try{
-      if(!b64||_shareBusy)return;
-      _shareBusy=true;
+      if(!b64)return;
+      if(_shareBusy&&Date.now()-_shareBusyTs<1500)return;
+      _shareBusy=true; _shareBusyTs=Date.now();
       var img=new Image();
       img.onload=function(){
         _shareBusy=false;
@@ -2442,6 +2467,7 @@ function googleLogout(){
           var tr=_ensureShareTrack();
           _shareCtx.drawImage(img,0,0,_shareCanvas.width,_shareCanvas.height);
           try{ if(_shareTrack&&_shareTrack.requestFrame)_shareTrack.requestFrame(); }catch(e){}
+          _shareLastImg=img;
           if(!S.sharing){
             S.sharing=true;
             replaceVideoTrack(tr,'screen').then(function(){ refreshControls(); renderStage(); sendPresence(); toast2('🖥 Screen live share shuru — squad ko dikh raha hai!','green'); }).catch(function(){});
@@ -2452,6 +2478,14 @@ function googleLogout(){
       img.src='data:image/jpeg;base64,'+b64;
     }catch(e){ _shareBusy=false; }
   };
+  setInterval(function(){
+    try{
+      if(_shareStream&&_shareCtx&&_shareCanvas&&_shareLastImg&&S.sharing){
+        _shareCtx.drawImage(_shareLastImg,0,0,_shareCanvas.width,_shareCanvas.height);
+        if(_shareTrack&&_shareTrack.requestFrame)_shareTrack.requestFrame();
+      }
+    }catch(e){}
+  },700);
   function _shareStoppedUI(){
     try{
       if(_shareStream){ _shareStream.getTracks().forEach(function(t){ try{t.stop();}catch(e){} }); _shareStream=null; }

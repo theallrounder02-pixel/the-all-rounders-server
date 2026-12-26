@@ -37,7 +37,7 @@ PORT = int(os.environ.get("PORT", "3000"))  # Render/cloud hosts assign $PORT
 HOST = "0.0.0.0"
 ROOT = Path(__file__).resolve().parent
 PRIVILEGED = {"Captain / IGL", "Coach"}
-PEER_TTL = 18          # seconds without a poll = left the room
+PEER_TTL = 45          # seconds without a poll = left the room
 MAX_EVENTS = 300
 
 lock = threading.Lock()
@@ -231,6 +231,13 @@ class H(BaseHTTPRequestHandler):
                 _music_cache[_key] = (_now, _songs)
             return self.send_json({"songs": _songs})
 
+        if path == "/api/turn":
+            _raw = os.environ.get("TURN_URL", "").strip()
+            _urls = [u.strip() for u in _raw.replace(";", ",").split(",") if u.strip()]
+            return self.send_json({"url": _urls[0] if len(_urls) == 1 else (_urls if _urls else ""),
+                                   "user": os.environ.get("TURN_USERNAME", "").strip(),
+                                   "pass": os.environ.get("TURN_CREDENTIAL", "").strip()})
+
         if path == "/api/version":
             build = ""
             try:
@@ -294,7 +301,7 @@ class H(BaseHTTPRequestHandler):
 
         # static files
         name = "index.html" if path in ("/", "") else path.lstrip("/")
-        if name not in ("index.html", "manifest.webmanifest", "README.md", "THE-ALL-ROUNDERS.apk", "logo.png", "sunset3.jpg", "warroom.jpg", "cinema.jpg"):
+        if name not in ("index.html", "manifest.webmanifest", "README.md", "THE-ALL-ROUNDERS.apk", "logo.png", "sunset3.jpg", "warroom.jpg", "cinema.jpg", "rnnoise-sync.js"):
             return self.send_json({"error": "not found"}, 404)
         f = ROOT / name
         if not f.exists():
@@ -302,6 +309,7 @@ class H(BaseHTTPRequestHandler):
         data = f.read_bytes()
         ctype = ("text/html; charset=utf-8" if name.endswith(".html")
                  else "application/manifest+json" if name.endswith("webmanifest")
+                 else "text/javascript; charset=utf-8" if name.endswith(".js")
                  else "image/png" if name.endswith(".png")
                  else "image/jpeg" if name.endswith(".jpg")
                  else "application/vnd.android.package-archive" if name.endswith(".apk")

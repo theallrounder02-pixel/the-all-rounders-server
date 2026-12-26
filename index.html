@@ -535,6 +535,7 @@ body.captain .cap-only{display:inline-flex!important;gap:6px;margin-left:auto}
           <div class="ctrl"><button id="btnPTT" onclick="togglePTT()" title="Hold SPACE or this button to talk">🎤</button><span>Push-to-Talk</span></div>
           <div class="ctrl"><button id="btnDeafen" onclick="toggleDeafen()" title="Deafen (D)">🎧</button><span>Deafen</span></div>
           <div class="ctrl"><button id="btnCam" onclick="toggleCam()" title="Camera / facecam">📹</button><span>Camera</span></div>
+          <div class="ctrl"><button id="btnFlipCam" onclick="switchCam()" title="Camera flip">🔄</button><span>Flip</span></div>
           <div class="ctrl"><button id="btnScreen" onclick="toggleScreen()" title="Share phone/PC screen">🖥</button><span>Screen</span></div>
           <div class="ctrl"><button id="btnNoise" class="on" onclick="quickToggleNoise()" title="AI noise cancellation">🔇</button><span>AI Noise</span></div>
           <div class="ctrl"><button id="btnClip" onclick="toggleClip()" title="Screen clip record karo — tap again to save">🎬</button><span id="clipLbl">Clip</span></div>
@@ -697,7 +698,7 @@ function apiBase(){
   if(isApk()) return 'https://the-all-rounders-server.onrender.com';
   return '';
 }
-window.__TarBuild='b-20261223-151';
+window.__TarBuild='b-20261223-154';
 /* APK auto-update: bundled page pehle khulta hai (instant, offline-ready).
    Server par naya build ho toh naya page server se laakar isi jagah laga deta hai — reinstall nahi padta. */
 (function tarAutoUpdate(){
@@ -832,6 +833,7 @@ async function joinRoom(roomOverride){
     if(typeof window!=='undefined'&&window.tarCaptainOn){try{await ensureCaptainToken();}catch(e){}}
     const res=await api('/api/join',{room,name,role,idToken:(typeof window!=='undefined'&&window.tarCaptainOn)?(function(){try{return localStorage.getItem('tar_idtoken')||'';}catch(e){return '';}})():''});
     S.me.id=res.id; S.room=res.room; S.since=res.seq; S.joined=true; S.meta=res.meta;
+    try{ window.__lastRoom=res.room; window.__rejoinedOnce=0; }catch(e){}
     try{ S.deafened=false; S.muted=false; applyDeafen(); }catch(e){}
     if(res.captainRejected&&typeof window!=='undefined'&&window.tarCaptainOn){ try{ toast(res.captainRejected==='not_configured'?'👑 Captain verify fail: server par CAPTAIN_EMAIL set nahi hai — Render Environment me captain ki Gmail add karo (steps message me hain).':'👑 Captain verify fail: ye Google account captain nahi hai ya token expire ho gaya — sahi Google account se dobara login karke Join karo.','red'); }catch(e){} }
     S.peers=new Map();
@@ -898,7 +900,7 @@ async function pollOnce(){
   try{
     const d=await api('/api/poll?room='+encodeURIComponent(S.room)+'&id='+S.me.id+'&since='+S.since);
     S.lastSignalRtt=Math.round(performance.now()-t0); pollFails=0;
-    if(d.gone){ toast('⚠️ Server session expired (server restarted?). Tap Join again.','red'); await leaveRoom(false); pollInFlight=false; return; }
+    if(d.gone){ if(!window.__rejoinedOnce){ window.__rejoinedOnce=1; toast('⚠️ Connection gaya — auto-rejoin ho raha hai…','amber'); pollInFlight=false; try{ await leaveRoom(true); }catch(e){} setTimeout(function(){ try{ joinRoom(window.__lastRoom||undefined); }catch(e){} },1800); return; } toast('⚠️ Server session expired (server restarted?). Tap Join again.','red'); await leaveRoom(false); pollInFlight=false; return; }
     syncPeers(d.peers,false);
     applyMeta(d.meta,false);
     for(const ev of (d.events||[]).sort((a,b)=>a.seq-b.seq)){
@@ -947,6 +949,9 @@ function pcConfig(){
   const ice=[...STUNS];
   const t=store.get('tar_turn');
   if(t&&t.url) ice.push({urls:t.url,username:t.user||'',credential:t.pass||''});
+  try{ const srv=store.get('tar_turn_srv'); if(srv&&srv.url&&(Date.now()-(srv._t||0)<86400000)) ice.push({urls:srv.url,username:srv.user||'',credential:srv.pass||''}); }catch(e){}
+  ice.push({urls:'turn:turn.openrelay.metered.ca:80',username:'openrelay.metered.ca',credential:'openrelay.metered.ca'});
+  ice.push({urls:'turns:turn.openrelay.metered.ca:443?transport=tcp',username:'openrelay.metered.ca',credential:'openrelay.metered.ca'});
   return {iceServers:ice,iceCandidatePoolSize:4,bundlePolicy:'max-bundle'};
 }
 function idNum(id){const n=parseInt(String(id).replace(/\D/g,''),10);return isNaN(n)?999999:n}
@@ -981,7 +986,7 @@ function createPC(peer,isInitiator){
     else pc._wantNeg=true;
   };
   pc.onconnectionstatechange=()=>{
-    if(pc.connectionState==='failed'){ console.warn('peer failed',peer.id); }
+    if(pc.connectionState==='failed'){ console.warn('peer failed',peer.id); try{ var _n=Date.now(); if(!pc._iceRetryAt||_n-pc._iceRetryAt>10000){ pc._iceRetryAt=_n; try{pc.restartIce();}catch(e){} negotiate(peer.id); } }catch(e){} }
     if(pc.connectionState==='connected'){ toast('📡 Voice linked with <b>'+(peer.name)+'</b>','green'); }
   };
   S.pcs.set(peer.id,pc);
@@ -1018,7 +1023,8 @@ async function handleSignal(from,payload){
   if(!pc){ createPC(peer,false); pc=S.pcs.get(from); }
   try{
     if(kind==='offer'){
-      await pc.setRemoteDescription(new RTCSessionDescription(data));
+      try{ await pc.setRemoteDescription(new RTCSessionDescription(data)); }
+      catch(e1){ try{ await pc.setLocalDescription({type:'rollback'}); await pc.setRemoteDescription(new RTCSessionDescription(data)); }catch(e2){ throw e2; } }
       await flushIce(from);
       const ans=await pc.createAnswer(); await pc.setLocalDescription(ans);
       sendSignal(from,'answer',{type:ans.type,sdp:ans.sdp});
@@ -1054,6 +1060,75 @@ async function sendPresence(){
 let actx=null, micRawStream=null, micStreamOut=null, micTrack=null, rawAnalyser=null, cleanAnalyser=null, gateGain=null, monitorGain=null;
 let camStream=null, screenStream=null;
 let demoMode=false, rawDb=-70, cleanDb=-70, meterOn=false;
+let _rnnoiseCtxRef=null,_rnnoiseBlobUrl=null;
+function _getRNNoiseWorkletCode(){
+  if(_rnnoiseBlobUrl)return _rnnoiseBlobUrl;
+  const code=`
+importScripts(location.origin + '/rnnoise-sync.js');
+class TarRNNoise extends AudioWorkletProcessor {
+  constructor(){
+    super();
+    this.ready=false; this.st=0; this.mod=null; this.inPtr=0; this.outPtr=0;
+    this.acc=new Float32Array(0); this.accOff=0;
+    this.outQ=new Float32Array(0); this.outOff=0;
+    try{
+      const mod=createRNNWasmModuleSync();
+      this.mod=mod;
+      const init=()=>{ try{
+        this.st=mod._rnnoise_create();
+        this.inPtr=mod._malloc(1920); this.outPtr=mod._malloc(1920);
+        this.ready=!!(this.st&&this.inPtr&&this.outPtr);
+      }catch(e){ this.ready=false; } };
+      if(mod.ready&&mod.ready.then){ mod.ready.then(init).catch(function(){}); }else{ init(); }
+    }catch(e){ this.ready=false; }
+  }
+  _cat(acc,off,chunk){ const n=acc.length-off; const na=new Float32Array(n+chunk.length); na.set(acc.subarray(off)); na.set(chunk,n); return na; }
+  process(inputs,outputs){
+    const o=outputs[0][0];
+    const inp=(inputs[0]&&inputs[0][0])||null;
+    if(!inp){ if(o)o.fill(0); return true; }
+    if(!this.ready){ if(o)o.set(inp); return true; }
+    try{
+      this.acc=this._cat(this.acc,this.accOff,inp); this.accOff=0;
+      const ratio=sampleRate/48000;
+      const need=Math.ceil(480*ratio)+1;
+      let guard=0;
+      while(this.acc.length>=need&&guard++<8){
+        const frame=new Float32Array(480);
+        for(let i=0;i<480;i++){ const p=i*ratio; const i0=Math.floor(p); const f=p-i0; const a=this.acc[i0]; const b=this.acc[Math.min(i0+1,this.acc.length-1)]; frame[i]=a*(1-f)+b*f; }
+        this.accOff+=Math.floor(480*ratio);
+        if(this.accOff>8192){ this.acc=this.acc.slice(this.accOff); this.accOff=0; }
+        const H=this.mod.HEAPF32;
+        H.set(frame,this.inPtr>>2);
+        this.mod._rnnoise_process_frame(this.st,this.outPtr,this.inPtr);
+        const ro=new Float32Array(480);
+        for(let i=0;i<480;i++){ const v=H[(this.outPtr>>2)+i]; ro[i]=isFinite(v)?v:0; }
+        const nOut=Math.max(1,Math.round(480*sampleRate/48000));
+        const rs=new Float32Array(nOut);
+        const rr=48000/sampleRate;
+        for(let i=0;i<nOut;i++){ const p=i*rr; const i0=Math.floor(p); const f=p-i0; const a=ro[i0]; const b=ro[Math.min(i0+1,479)]; rs[i]=a*(1-f)+b*f; }
+        this.outQ=this._cat(this.outQ,this.outOff,rs); this.outOff=0;
+      }
+      if(o){
+        const avail=this.outQ.length-this.outOff;
+        const n=Math.min(avail,128);
+        if(n>0)o.set(this.outQ.subarray(this.outOff,this.outOff+n));
+        if(n<128)o.fill(0,n);
+        this.outOff+=n;
+        if(this.outOff>8192){ this.outQ=this.outQ.slice(this.outOff); this.outOff=0; }
+      }
+    }catch(e){
+      this.ready=false;
+      if(o)o.set(inp);
+    }
+    return true;
+  }
+}
+registerProcessor('tar-rnnoise', TarRNNoise);
+`;
+  _rnnoiseBlobUrl=URL.createObjectURL(new Blob([code],{type:'application/javascript'}));
+  return _rnnoiseBlobUrl;
+}
 
 function permittedToTalk(){
   const role=S.me.role;
@@ -1073,8 +1148,14 @@ async function startMicStream(){
   if(micTrack) return micStreamOut;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)
     throw new Error('mic API unavailable — open via HTTPS link or localhost');
-  micRawStream=await navigator.mediaDevices.getUserMedia({audio:{
-    echoCancellation:S.echo,noiseSuppression:S.noise,autoGainControl:S.agc},video:false});
+  var _micDev=''; try{_micDev=localStorage.getItem('tar_mic_device')||'';}catch(e){}
+  try{
+    micRawStream=await navigator.mediaDevices.getUserMedia({audio:{
+      echoCancellation:S.echo,noiseSuppression:S.noise,autoGainControl:S.agc,deviceId:_micDev?{exact:_micDev}:undefined},video:false});
+  }catch(_mde){
+    micRawStream=await navigator.mediaDevices.getUserMedia({audio:{
+      echoCancellation:S.echo,noiseSuppression:S.noise,autoGainControl:S.agc},video:false});
+  }
   const AC=window.AudioContext||window.webkitAudioContext;
   try{
     if(actx){try{await actx.close()}catch(e){}}
@@ -1087,8 +1168,18 @@ async function startMicStream(){
     cleanAnalyser=actx.createAnalyser(); cleanAnalyser.fftSize=256;
     const dest=actx.createMediaStreamDestination();
     monitorGain=actx.createGain(); monitorGain.gain.value=S.monitor/100;
+    let rnNode=null;
+    if(S.noise){
+      try{
+        if(_rnnoiseCtxRef!==actx){
+          await actx.audioWorklet.addModule(_getRNNoiseWorkletCode());
+          _rnnoiseCtxRef=actx;
+        }
+        rnNode=new AudioWorkletNode(actx,'tar-rnnoise',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]});
+      }catch(e){ rnNode=null; }
+    }
     const makeup=actx.createGain(); makeup.gain.value=2.0;
-    src.connect(hp); hp.connect(rawAnalyser); rawAnalyser.connect(gateGain); gateGain.connect(cleanAnalyser); cleanAnalyser.connect(makeup); makeup.connect(comp); comp.connect(dest); comp.connect(monitorGain); monitorGain.connect(actx.destination);
+    src.connect(hp); if(rnNode){ hp.connect(rnNode); rnNode.connect(rawAnalyser); } else { hp.connect(rawAnalyser); } rawAnalyser.connect(gateGain); gateGain.connect(cleanAnalyser); cleanAnalyser.connect(makeup); makeup.connect(comp); comp.connect(dest); comp.connect(monitorGain); monitorGain.connect(actx.destination);
     micStreamOut=dest.stream; micTrack=dest.stream.getAudioTracks()[0];
     try{ if(actx.state==='suspended') await actx.resume(); }catch(e){}
   }catch(e){
@@ -1162,8 +1253,11 @@ function drawMeters(){
 async function populateDevices(){
   try{
     const devs=await navigator.mediaDevices.enumerateDevices();
-    const fill=(id,k,def)=>{const el=$(id);if(!el)return;const l=devs.filter(d=>d.kind===k);el.innerHTML=l.length?l.map((d,i)=>`<option>${escapeHtml(d.label||def+' '+(i+1))}</option>`).join(''):`<option>${def}</option>`};
-    fill('micDevice','audioinput','Microphone'); fill('camDevice','videoinput','Camera');
+    let _md='',_cd=''; try{_md=localStorage.getItem('tar_mic_device')||'';}catch(e){} try{_cd=localStorage.getItem('tar_cam_device')||'';}catch(e){}
+    const fill=(id,k,def,cur)=>{const el=$(id);if(!el)return;const l=devs.filter(d=>d.kind===k);el.innerHTML=l.length?l.map((d,i)=>`<option value="${escapeHtml(d.deviceId||'')}"${cur&&d.deviceId===cur?' selected':''}>${escapeHtml(d.label||def+' '+(i+1))}</option>`).join(''):`<option>${def}</option>`};
+    fill('micDevice','audioinput','Microphone',_md); fill('camDevice','videoinput','Camera',_cd);
+    try{ const _mEl=$('micDevice'); if(_mEl&&!_mEl.__tarBound){ _mEl.__tarBound=true; _mEl.addEventListener('change',function(){ try{localStorage.setItem('tar_mic_device',_mEl.value||'');}catch(e){} try{ if(window.tarRestartMic)tarRestartMic(); }catch(e){} }); } }catch(e){}
+    try{ const _cEl=$('camDevice'); if(_cEl&&!_cEl.__tarBound){ _cEl.__tarBound=true; _cEl.addEventListener('change',function(){ try{localStorage.setItem('tar_cam_device',_cEl.value||'');}catch(e){} toast('📹 Camera device save ho gaya — agli baar camera ON pe apply hoga','green'); }); } }catch(e){}
   }catch(e){}
 }
 
@@ -1233,6 +1327,12 @@ function updateLatencyUI(){
 function H80(s){return s.height-(80/200)*s.height}
 
 /* ================= CAMERA / SCREEN ================= */
+var _camFacing='user';
+async function switchCam(){
+  _camFacing=_camFacing==='user'?'environment':'user';
+  if(S.camOn){ await toggleCam(); await toggleCam(); try{toast('📹 Camera flipped','green');}catch(e){} }
+  else { try{toast('📹 Pehle camera ON karo, phir flip dabao','amber');}catch(e){} }
+}
 async function toggleCam(){
   if(S.camOn){
     S.camOn=false; if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;}
@@ -1242,7 +1342,9 @@ async function toggleCam(){
   }
   if(!S.joined){toast('Join the room first, then turn camera on.','amber');return;}
   try{
-    camStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:'user'}});
+    var _cdv=''; try{_cdv=localStorage.getItem('tar_cam_device')||'';}catch(e){}
+    try{ camStream=await navigator.mediaDevices.getUserMedia({video:_cdv?{width:{ideal:1280},height:{ideal:720},deviceId:{exact:_cdv}}:{width:{ideal:1280},height:{ideal:720},facingMode:_camFacing}}); }
+    catch(_ce){ camStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:_camFacing}}); }
     S.camOn=true; await replaceVideoTrack(camStream.getVideoTracks()[0],'cam');
   }catch(e){
     toast('📹 Camera blocked — allow camera permission (HTTPS link works best).','amber'); return;
@@ -1492,10 +1594,11 @@ function ensureTheatre(){
   st.textContent='#tarTheatre{position:fixed;inset:0;z-index:2147482000;background:#000;display:none;flex-direction:column}#tarTheatre.show{display:flex}#tarTheatre .tt-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:rgba(10,8,20,.95);color:#f3d27a;font-size:13px;font-weight:700}#tarTheatre .tt-head button{background:#c9a227;color:#1d1403;border:0;border-radius:8px;padding:7px 12px;font-weight:800;font-size:12px;cursor:pointer}#tarTheatre .tt-head button:last-child{background:#b3541e;color:#fff}#ttVid{flex:1;width:100%;height:100%;object-fit:contain;background:#000}.tile-expand{position:absolute;right:8px;bottom:8px;z-index:5;width:38px;height:38px;border-radius:50%;border:2px solid #c9a227;background:rgba(0,0,0,.65);color:#f3d27a;font-size:17px;cursor:pointer;line-height:1}.tile-share-badge{position:absolute;left:8px;top:8px;z-index:5;background:#b3541e;color:#fff;font-size:10px;font-weight:800;letter-spacing:.5px;padding:4px 8px;border-radius:20px}';
   document.head.appendChild(st);
   var d=document.createElement('div'); d.id='tarTheatre';
-  d.innerHTML='<div class="tt-head"><span id="ttLabel">🖥 Screen</span><span><button id="ttFs">⛶ Fullscreen</button> <button id="ttClose">✕ Close</button></span></div><video id="ttVid" autoplay playsinline muted></video>';
+  d.innerHTML='<div class="tt-head"><span id="ttLabel">🖥 Screen</span><span><button id="ttStop" style="display:none;background:#b3541e;color:#fff">⏹ Stop share</button> <button id="ttFs">⛶ Fullscreen</button> <button id="ttClose">✕ Close</button></span></div><video id="ttVid" autoplay playsinline muted></video>';
   document.body.appendChild(d);
   document.getElementById('ttClose').onclick=function(){closeTheatre();};
   document.getElementById('ttFs').onclick=function(){ try{ var el=document.getElementById('tarTheatre'); if(el&&el.requestFullscreen)el.requestFullscreen(); }catch(e){} };
+  document.getElementById('ttStop').onclick=function(){ closeTheatre(); try{toggleScreen();}catch(e){} };
 }
 function openTheatre(pid){
   try{
@@ -1505,6 +1608,7 @@ function openTheatre(pid){
     if(pid==='self'||pid===S.me.id){ stream=(S.sharing&&screenStream)||camStream||null; lbl.textContent=S.sharing?'🖥 Tumhari screen':'🎥 Tumhara camera'; }
     else{ var p=S.peers.get(pid); stream=S.streams.get(pid)||null; var nm=p?p.name:'Player'; var sh=p&&(p.sharing||(!p._pres&&!p.camOn)); lbl.textContent=(sh?'🖥 ':'🎥 ')+nm+(sh?' ka screen':' ka camera'); }
     if(!stream)return;
+    try{ var _sb=document.getElementById('ttStop'); if(_sb)_sb.style.display=((pid==='self'||pid===S.me.id)&&S.sharing)?'':'none'; }catch(e){}
     _theatrePeer=pid; vid.srcObject=stream; vid.muted=true;
     document.getElementById('tarTheatre').classList.add('show');
   }catch(e){}
@@ -1635,7 +1739,7 @@ function saveTurn(){
   store.set('tar_turn',t);
   toast(t.url?'✅ TURN saved — new peer connections will use it (rejoin room to apply everywhere).':'TURN cleared — using STUN only.','green');
 }
-function loadTurn(){const t=store.get('tar_turn'); if(t){$('turnUrl').value=t.url||'';$('turnUser').value=t.user||'';$('turnPass').value=t.pass||'';}}
+function loadTurn(){const t=store.get('tar_turn'); if(t){$('turnUrl').value=t.url||'';$('turnUser').value=t.user||'';$('turnPass').value=t.pass||'';} try{ fetch(apiBase()+'/api/turn').then(function(r){return r&&r.ok?r.json():null;}).then(function(j){ if(j&&j.url){ j._t=Date.now(); store.set('tar_turn_srv',j); } }).catch(function(){}); }catch(e){}}
 function bindSliders(){
   $('aiRange').addEventListener('input',e=>{S.ai=+e.target.value;$('aiVal').textContent=S.ai+'%';renderPipe();});
   $('gateRange').addEventListener('input',e=>{S.gate=+e.target.value;$('gateVal').textContent=S.gate+' dB';renderPipe();});
@@ -1821,7 +1925,8 @@ function updateInviteLink(){
   return url;
 }
 async function copyInvite(){
-  const url=updateInviteLink();
+  const httpsUrl=updateInviteLink();
+  const url=isApk()?('allrounders://join?room='+encodeURIComponent(S.room||'ALLROUNDERS')):httpsUrl;
   try{ await navigator.clipboard.writeText(url); toast('🔗 Invite link copied!<br><span style="font-size:11px;word-break:break-all">'+escapeHtml(url)+'</span><br>Send it to your squad on WhatsApp — they tap, allow mic, BOOYAH!','green'); }
   catch(e){ const inp=$('inviteLink'); inp.focus(); inp.select(); try{document.execCommand('copy')}catch(_){} toast('🔗 Invite (select & copy):<br><b style="word-break:break-all">'+escapeHtml(url)+'</b>','fire'); }
 }
@@ -1994,6 +2099,16 @@ function googleLogout(){
   toast('👋 Google logout ho gaya. Naam/role device me last-used safe hai — dobara login par wahi milega.','amber');
 }
 
+window.__tarDeepJoin=function(code){
+  try{
+    code=String(code||'').toUpperCase().replace(/[^A-Z0-9\-_]/g,'').slice(0,24);
+    if(!code)return;
+    try{ var el=$('roomCode'); if(el)el.value=code; }catch(e){}
+    try{ toast('🔗 Invite mila: '+escapeHtml(code)+' — join ho raha hai…','green'); }catch(e){}
+    setTimeout(function(){ try{ if(typeof S!=='undefined'&&!S.joined)joinRoom(code); }catch(e){} },700);
+  }catch(e){}
+};
+
 /* ================= INIT ================= */
 (function init(){
   const q=new URLSearchParams(location.search);
@@ -2004,6 +2119,7 @@ function googleLogout(){
     for(const c of voiceChans){ if(c.id!=='lobby'&&rm.endsWith('-'+c.id.toUpperCase())){S.activeVoice=c.id;} }
     const ch=voiceChans.find(v=>v.id===S.activeVoice); $('roomTitle').textContent='# '+ch.name; var _od=$('roomDesc'); if(_od)_od.textContent=S.joined?('● '+((S.peers?S.peers.size:0)+1)+' online'):ch.desc;
   }
+  if(q.get('room')&&saved.name){ setTimeout(function(){ try{ if(!S.joined)joinRoom(q.get('room').toUpperCase()); }catch(e){} },900); }
   if(saved.name)$('playerName').value=saved.name;
   if(saved.role)$('roleSelect').value=saved.role;
   if(saved.base&&!q.get('room'))$('roomCode').value=saved.base;
@@ -2108,6 +2224,7 @@ function googleLogout(){
       <b>🧹 Cache &amp; Storage</b>
       <p class="sub">App cache size: <span id="cacheSizeTxt">…</span>. Login/settings safe rahenge — sirf temporary files saaf hongi.</p>
       <button class="btn-ghost" style="margin-top:8px" onclick="clearAppCache()">Clear cache now</button>
+      <button class="btn-ghost" style="margin-top:8px" onclick="requestBatteryExemption()">🔋 Battery unrestricted karo</button>
     </div>
     <div class="cap-box">
       <b>🌐 Team Server</b>
@@ -2358,6 +2475,12 @@ function googleLogout(){
   function fmtMB(b){return ((+b||0)/1048576).toFixed(1)+' MB';}
   window.onCacheInfo=function(bytes){var el=$('cacheSizeTxt'); if(el)el.textContent=fmtMB(bytes);};
   window.onCacheCleared=function(bytes){var el=$('cacheSizeTxt'); if(el)el.textContent=fmtMB(bytes); toast2('🧹 Cache clear ho gaya — login/settings safe hain');};
+  window.requestBatteryExemption=function(){
+    try{
+      if(window.TarScreen&&TarScreen.requestExemption){ TarScreen.requestExemption(); toast2('🔋 Battery settings khul gaya — "Unrestricted" select karo, phir wapas aao','amber'); return; }
+    }catch(e){}
+    toast2('🔋 Phone Settings → Battery → THE ALL ROUNDERS → Unrestricted karo (screen share game me stable rahega)','amber');
+  };
   window.clearAppCache=function(){
     try{localStorage.setItem('tar_last_clean',String(Date.now()));}catch(e){}
     if(window.TarNotif&&TarNotif.clearCache){TarNotif.clearCache();}
@@ -2996,6 +3119,11 @@ function googleLogout(){
   }
   function dlBlob(blob,name){
     try{
+      if(window.TarNotif&&TarNotif.saveChunk&&blob&&blob.size>800*1024){
+        var token='d'+Date.now().toString(36)+Math.floor(Math.random()*900000+100000),CH=256*1024,off=0,done=false;
+        function next(){ if(done)return; if(off>=blob.size){done=true;try{TarNotif.saveFinish(token,name,blob.type||'application/octet-stream');}catch(e){toastM('⚠ Save fail: '+name,'red');}return;} var part=blob.slice(off,off+CH),fr=new FileReader(); fr.onload=function(){try{TarNotif.saveChunk(token,String(fr.result).split(',',2)[1]||'');}catch(e){done=true;toastM('⚠ Save fail: '+name,'red');return;}off+=part.size;next();}; fr.onerror=function(){done=true;toastM('⚠ Save fail: '+name,'red');}; fr.readAsDataURL(part); }
+        next(); return;
+      }
       if(window.TarFiles&&TarFiles.saveBase64&&blob){
         var fr=new FileReader();
         fr.onload=function(){ try{ TarFiles.saveBase64(name, blob.type||'application/octet-stream', String(fr.result||'').split(',')[1]||''); }catch(e){ anchorDl(blob,name); } };

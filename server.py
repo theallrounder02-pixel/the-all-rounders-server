@@ -28,7 +28,7 @@ Endpoints (JSON):
   POST /api/control   {room, from, action, value}   (privileged roles only)
   POST /api/leave     {room, id}
 """
-import json, os, time, threading, urllib.request, urllib.parse
+import json, os, time, threading, urllib.request, urllib.parse, secrets
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
@@ -39,6 +39,12 @@ ROOT = Path(__file__).resolve().parent
 PRIVILEGED = {"Captain / IGL", "Coach"}
 PEER_TTL = 45          # seconds without a poll = left the room
 MAX_EVENTS = 300
+MAX_PEERS = 16
+MAX_ROOMS = 100
+REC_TTL = 1800
+KICK_TTL = 600
+GLOBAL_RECS = {}       # recId -> {data,dur,ts,room,toks} (survives room emptying)
+_join_hits = {}        # ip -> [join timestamps]
 
 lock = threading.Lock()
 rooms = {}             # roomCode -> {peers:{}, events:[], seq:int, meta:{}}
@@ -49,7 +55,7 @@ def get_room(code):
     if code not in rooms:
         rooms[code] = {"peers": {}, "events": [], "seq": 0,
                        "meta": {"locked": False, "captainOnly": False,
-                                "spectate": False, "priority": True}, "library": [], "music": None, "brief": None, "recs": {}}
+                                "spectate": False, "priority": True}, "library": [], "music": None, "brief": None, "recs": {}, "kicked": {}}
     return rooms[code]
 
 def emit(room, ev):
@@ -71,6 +77,61 @@ def prune(room):
 def peer_list(room):
     return [{"id": p["id"], "name": p["name"], "role": p["role"]} for p in room["peers"].values()]
 
+def _norm_name(n):
+    return " ".join(str(n or "").strip().lower().split())
+
+def _kick_key_id(pid):
+    return "id:" + str(pid)
+
+def _is_kicked(room, name, pid):
+    _k = (room or {}).get("kicked") or {}
+    _now = time.time()
+    for _key in (_norm_name(name), _kick_key_id(pid)):
+        _u = _k.get(_key, 0)
+        if _u and _now < _u:
+            return True
+    return False
+
+def _check_tok(peer, tok):
+    import hmac as _hmac
+    return bool(peer) and bool(tok) and _hmac.compare_digest(str(peer.get("tok") or ""), str(tok or ""))
+
+def _turn_obj():
+    _raw = os.environ.get("TURN_URL", "").strip()
+    _urls = [_u.strip() for _u in _raw.replace(";", ",").split(",") if _u.strip()]
+    if not _urls:
+        return {}
+    return {"url": (_urls[0] if len(_urls) == 1 else _urls),
+            "user": os.environ.get("TURN_USERNAME", "").strip(),
+            "pass": os.environ.get("TURN_CREDENTIAL", "").strip()}
+
+def _sweep():
+    while True:
+        time.sleep(30)
+        try:
+            with lock:
+                _now = time.time()
+                for _code in list(rooms.keys()):
+                    _r = rooms[_code]
+                    prune(_r)
+                    _k = _r.get("kicked") or {}
+                    for _kk in list(_k.keys()):
+                        if _k[_kk] <= _now:
+                            _k.pop(_kk, None)
+                    if not _r["peers"]:
+                        rooms.pop(_code, None)
+                for _rid in list(GLOBAL_RECS.keys()):
+                    if _now - GLOBAL_RECS[_rid].get("ts", 0) > REC_TTL:
+                        GLOBAL_RECS.pop(_rid, None)
+                for _ip in list(_join_hits.keys()):
+                    _join_hits[_ip] = [_t for _t in _join_hits[_ip] if _now - _t < 60]
+                    if not _join_hits[_ip]:
+                        _join_hits.pop(_ip, None)
+        except Exception:
+            pass
+
+threading.Thread(target=_sweep, daemon=True).start()
+
 def clean_room(code):
     return "".join(ch for ch in (code or "ALLROUNDERS").upper() if ch.isalnum() or ch in "-_")[:24] or "ALLROUNDERS"
 
@@ -88,7 +149,9 @@ def load_profiles():
 
 def save_profiles(data):
     try:
-        PROFILES_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        _tmp = PROFILES_FILE.with_suffix(".json.tmp")
+        _tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        os.replace(_tmp, PROFILES_FILE)
     except Exception:
         pass
 
@@ -176,19 +239,40 @@ def _saavn_search(query):
 
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    timeout = 30
 
-    def log_message(self, *a):
-        pass
+    def log_message(self, fmt, *args):
+        try:
+            _msg = fmt % args
+            if '"' in _msg and (' 4' in _msg or ' 5' in _msg):
+                print(_msg, flush=True)
+        except Exception:
+            pass
 
     # helpers -------------------------------------------------------
     def send_json(self, obj, status=200):
         body = json.dumps(obj).encode()
+        _gz = False
+        if len(body) > 1024 and "gzip" in (self.headers.get("Accept-Encoding") or ""):
+            try:
+                import gzip as _gzip
+                body = _gzip.compress(body)
+                _gz = True
+            except Exception:
+                pass
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
+        if _gz:
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Permissions-Policy", "camera=(self), microphone=(self), display-capture=(self)")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         self.end_headers()
         self.wfile.write(body)
 
@@ -197,7 +281,11 @@ class H(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length") or 0)
             if n <= 0:
                 return {}
-            return json.loads(self.rfile.read(n).decode("utf-8", "replace"))
+            if n > 20 * 1024 * 1024:
+                self.close_connection = True
+                return {}
+            _d = json.loads(self.rfile.read(n).decode("utf-8", "replace"))
+            return _d if isinstance(_d, dict) else {}
         except Exception:
             return {}
 
@@ -207,6 +295,21 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Methods", "GET,POST,OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    # HEAD -----------------------------------------------------------
+    def do_HEAD(self):
+        path = urlparse(self.path).path
+        name = "index.html" if path in ("/", "") else path.lstrip("/")
+        f = ROOT / name
+        if name not in ("index.html", "manifest.webmanifest", "README.md", "THE-ALL-ROUNDERS.apk", "logo.png", "icon-192.png", "icon-512.png", "sunset3.jpg", "warroom.jpg", "cinema.jpg", "rnnoise-sync.js") or not f.exists():
+            self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8" if name.endswith(".html") else "application/octet-stream")
+        self.send_header("Content-Length", str(f.stat().st_size))
         self.end_headers()
 
     # GET ------------------------------------------------------------
@@ -232,17 +335,23 @@ class H(BaseHTTPRequestHandler):
             return self.send_json({"songs": _songs})
 
         if path == "/api/turn":
-            _raw = os.environ.get("TURN_URL", "").strip()
-            _urls = [u.strip() for u in _raw.replace(";", ",").split(",") if u.strip()]
-            return self.send_json({"url": _urls[0] if len(_urls) == 1 else (_urls if _urls else ""),
-                                   "user": os.environ.get("TURN_USERNAME", "").strip(),
-                                   "pass": os.environ.get("TURN_CREDENTIAL", "").strip()})
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            code = clean_room(q.get("room", "ALLROUNDERS"))
+            _ok = False
+            with lock:
+                _room = rooms.get(code)
+                if _room:
+                    prune(_room)
+                    _ok = _check_tok(_room["peers"].get(q.get("id", "")), q.get("tok", ""))
+            if not _ok:
+                return self.send_json({"error": "join first"}, 401)
+            return self.send_json(_turn_obj())
 
         if path == "/api/version":
             build = ""
             try:
                 import re as _re
-                _txt = (ROOT / "index.html").read_text(encoding="utf-8", errors="replace")[:300000]
+                _txt = (ROOT / "index.html").read_text(encoding="utf-8", errors="replace")[:2000000]
                 _m = _re.search(r"__TarBuild\s*=\s*'([^']+)'", _txt)
                 if _m:
                     build = _m.group(1)
@@ -260,15 +369,32 @@ class H(BaseHTTPRequestHandler):
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             code = clean_room(q.get("room", "ALLROUNDERS"))
             rid = q.get("id", "")
+            pid = q.get("pid", "")
+            tok = q.get("tok", "")
             with lock:
-                room = get_room(code)
-                rec = (room.get("recs") or {}).get(rid)
-                fresh = bool(rec) and int(time.time()) - rec.get("ts", 0) <= 600
+                rec = GLOBAL_RECS.get(rid)
+                fresh = bool(rec) and int(time.time()) - rec.get("ts", 0) <= REC_TTL
                 data = rec["data"] if fresh else b""
+                _ok = False
+                if fresh:
+                    _snap = rec.get("toks") or {}
+                    if _snap.get(pid) and _check_tok({"tok": _snap.get(pid)}, tok):
+                        _ok = True
+                    _room = rooms.get(code)
+                    if _room:
+                        prune(_room)
+                        for _pp in _room["peers"].values():
+                            if _check_tok(_pp, tok):
+                                _ok = True
+                                break
             if not fresh:
                 return self.send_json({"error": "recording expired ya nahi mili"}, 404)
+            if not _ok:
+                return self.send_json({"error": "bad token"}, 401)
             self.send_response(200)
             self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
@@ -286,22 +412,36 @@ class H(BaseHTTPRequestHandler):
                 since = int(q.get("since", "0"))
             except ValueError:
                 since = 0
+            tok = q.get("tok", "")
             with lock:
                 room = get_room(code)
                 prune(room)
+                _peer = room["peers"].get(pid) if pid else None
+                _bad = bool(pid) and _peer is not None and not _check_tok(_peer, tok)
+                _kicked = _is_kicked(room, "", pid) if pid else False
                 gone = pid not in room["peers"] if pid else True
-                if not gone:
+                if not gone and not _bad:
                     room["peers"][pid]["seen"] = time.time()
-                events = [e for e in room["events"] if e["seq"] > since]
+                events = []
+                for e in room["events"]:
+                    if e["seq"] <= since:
+                        continue
+                    if e.get("type") == "signal":
+                        _to = e.get("to")
+                        if _to not in (None, "all", pid) and e.get("from") != pid:
+                            continue
+                    events.append(e)
+                _pdata = {"events": events, "peers": peer_list(room), "meta": dict(room["meta"]),
+                          "gone": gone, "seq": room["seq"], "kicked": bool(_kicked)}
                 if not room["peers"]:
                     rooms.pop(code, None)
-                return self.send_json({"events": events, "peers": peer_list(room),
-                                        "meta": room["meta"], "gone": gone,
-                                        "seq": room["seq"]})
+            if _bad:
+                return self.send_json({"error": "bad token"}, 401)
+            return self.send_json(_pdata)
 
         # static files
         name = "index.html" if path in ("/", "") else path.lstrip("/")
-        if name not in ("index.html", "manifest.webmanifest", "README.md", "THE-ALL-ROUNDERS.apk", "logo.png", "sunset3.jpg", "warroom.jpg", "cinema.jpg", "rnnoise-sync.js"):
+        if name not in ("index.html", "manifest.webmanifest", "README.md", "THE-ALL-ROUNDERS.apk", "logo.png", "icon-192.png", "icon-512.png", "sunset3.jpg", "warroom.jpg", "cinema.jpg", "rnnoise-sync.js"):
             return self.send_json({"error": "not found"}, 404)
         f = ROOT / name
         if not f.exists():
@@ -314,11 +454,31 @@ class H(BaseHTTPRequestHandler):
                  else "image/jpeg" if name.endswith(".jpg")
                  else "application/vnd.android.package-archive" if name.endswith(".apk")
                  else "text/plain; charset=utf-8")
+        _gz = False
+        if "gzip" in (self.headers.get("Accept-Encoding") or "") and name.endswith((".html", ".js", ".webmanifest")) and len(data) > 1024:
+            try:
+                import gzip as _g
+                data = _g.compress(data)
+                _gz = True
+            except Exception:
+                pass
         self.send_response(200)
         self.send_header("Content-Type", ctype)
+        if _gz:
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Permissions-Policy", "camera=(self), microphone=(self), display-capture=(self)")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
+        if name.endswith((".png", ".js")):
+            self.send_header("Cache-Control", "public, max-age=86400")
+        elif name.endswith(".webmanifest"):
+            self.send_header("Cache-Control", "public, max-age=3600")
+        else:
+            self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(data)
 
@@ -332,7 +492,9 @@ class H(BaseHTTPRequestHandler):
             name = str(body.get("name") or "Player").strip()[:32] or "Player"
             role = str(body.get("role") or "Player").strip()[:32]
             captain_rejected = ""
-            if role == "Captain / IGL":
+            if role not in ALLOWED_ROLES:
+                role = "Member"
+            if role in PRIVILEGED:
                 captain_email = os.environ.get("CAPTAIN_EMAIL", "").strip().lower()
                 ok_cap = False
                 if captain_email:
@@ -344,29 +506,51 @@ class H(BaseHTTPRequestHandler):
                 if not ok_cap:
                     role = "Member"
                     captain_rejected = "not_configured" if not captain_email else "not_captain"
+            _ip = self.client_address[0] if self.client_address else "?"
+            _nowj = time.time()
+            _hits = [_t for _t in _join_hits.get(_ip, []) if _nowj - _t < 60]
+            if len(_hits) >= 30:
+                return self.send_json({"error": "too many joins — thoda ruko"}, 429)
+            _hits.append(_nowj)
+            _join_hits[_ip] = _hits
+            if code not in rooms and len(rooms) >= MAX_ROOMS:
+                return self.send_json({"error": "server busy hai — thoda baad try karo"}, 429)
+            _jresp = None
+            _jcode = 200
             with lock:
                 room = get_room(code)
                 prune(room)
                 if room["meta"]["locked"] and role not in PRIVILEGED and room["peers"]:
-                    return self.send_json({"error": "🔒 Room is locked by the Captain/IGL. Ask for an unlock or a fresh invite link."}, 403)
-                pid = "p%d" % next_peer_num[0]
-                next_peer_num[0] += 1
-                room["peers"][pid] = {"id": pid, "name": name, "role": role, "seen": time.time()}
-                emit(room, {"type": "peer-joined", "peer": {"id": pid, "name": name, "role": role}})
-                _mus = None
-                _m = room.get("music")
-                if _m:
-                    if _m.get("act") == "play":
-                        _mus = {"act": "play", "kind": _m.get("kind"), "ref": _m.get("ref"),
-                                "title": _m.get("title"), "artist": _m.get("artist"), "by": _m.get("by"),
-                                "pos": round(float(_m.get("pos") or 0) + (time.time() - float(_m.get("ts") or time.time())), 2)}
-                    elif _m.get("act") == "pause":
-                        _mus = {"act": "cue", "kind": _m.get("kind"), "ref": _m.get("ref"),
-                                "title": _m.get("title"), "artist": _m.get("artist"), "by": _m.get("by"),
-                                "pos": float(_m.get("pos") or 0)}
-                return self.send_json({"id": pid, "room": code, "peers": peer_list(room),
-                                        "meta": room["meta"], "seq": room["seq"], "music": _mus, "brief": room.get("brief"),
-                                        "captainRejected": captain_rejected})
+                    _jresp = {"error": "🔒 Room is locked by the Captain/IGL. Ask for an unlock or a fresh invite link."}
+                    _jcode = 403
+                elif _is_kicked(room, name, ""):
+                    _jresp = {"error": "🚫 Aapko is room se kick kiya gaya tha — 10 minute baad try karo.", "kicked": True}
+                    _jcode = 403
+                elif len(room["peers"]) >= MAX_PEERS:
+                    _jresp = {"error": "Room full hai (max %d players) — captain se pucho." % MAX_PEERS}
+                    _jcode = 403
+                else:
+                    pid = "p%d" % next_peer_num[0]
+                    next_peer_num[0] += 1
+                    room["peers"][pid] = {"id": pid, "name": name, "role": role, "seen": time.time(), "tok": secrets.token_urlsafe(24)}
+                    emit(room, {"type": "peer-joined", "peer": {"id": pid, "name": name, "role": role}})
+                    _mus = None
+                    _m = room.get("music")
+                    if _m:
+                        if _m.get("act") == "play":
+                            _mus = {"act": "play", "kind": _m.get("kind"), "ref": _m.get("ref"),
+                                    "title": _m.get("title"), "artist": _m.get("artist"), "by": _m.get("by"),
+                                    "pos": round(float(_m.get("pos") or 0) + (time.time() - float(_m.get("ts") or time.time())), 2)}
+                        elif _m.get("act") == "pause":
+                            _mus = {"act": "cue", "kind": _m.get("kind"), "ref": _m.get("ref"),
+                                    "title": _m.get("title"), "artist": _m.get("artist"), "by": _m.get("by"),
+                                    "pos": float(_m.get("pos") or 0)}
+                    _jresp = {"id": pid, "room": code, "peers": peer_list(room),
+                              "meta": dict(room["meta"]), "seq": room["seq"], "music": _mus,
+                              "brief": (dict(room["brief"]) if isinstance(room.get("brief"), dict) else room.get("brief")),
+                              "captainRejected": captain_rejected, "role": role,
+                              "tok": room["peers"][pid]["tok"], "turn": _turn_obj()}
+            return self.send_json(_jresp if _jresp is not None else {"error": "join failed"}, _jcode)
 
         if path == "/api/signal":
             frm, to = body.get("from"), body.get("to")
@@ -376,6 +560,13 @@ class H(BaseHTTPRequestHandler):
                 prune(room)
                 if frm not in room["peers"]:
                     return self.send_json({"error": "not in room"}, 400)
+                if not _check_tok(room["peers"].get(frm), body.get("tok", "")):
+                    return self.send_json({"error": "bad token"}, 401)
+                try:
+                    if len(json.dumps(payload)) > 65536:
+                        return self.send_json({"error": "signal too big"}, 413)
+                except Exception:
+                    pass
                 if to != "all" and to not in room["peers"]:
                     return self.send_json({"error": "peer gone"}, 400)
                 if isinstance(payload, dict) and payload.get("kind") == "music":
@@ -423,6 +614,8 @@ class H(BaseHTTPRequestHandler):
                 p = room["peers"].get(frm)
                 if not p or not text:
                     return self.send_json({"error": "join first / empty message"}, 400)
+                if not _check_tok(p, body.get("tok", "")):
+                    return self.send_json({"error": "bad token"}, 401)
                 emit(room, {"type": "chat", "from": frm, "name": p["name"],
                             "role": p["role"], "text": text, "chan": chan})
             return self.send_json({"ok": True})
@@ -434,12 +627,17 @@ class H(BaseHTTPRequestHandler):
             with lock:
                 room = get_room(code)
                 p = room["peers"].get(frm)
-                if not p or p["role"] not in PRIVILEGED:
+                if not p or not _check_tok(p, body.get("tok", "")):
+                    return self.send_json({"error": "bad token"}, 401)
+                if p["role"] not in PRIVILEGED:
                     return self.send_json({"error": "Only Captain/IGL or Coach can change room controls."}, 403)
                 if action == "kick":
                     target = str(raw_value or "")
                     if target in room["peers"] and target != frm:
-                        room["peers"].pop(target)
+                        _kp = room["peers"].pop(target)
+                        _ck = room.setdefault("kicked", {})
+                        _ck[_norm_name(_kp.get("name"))] = time.time() + KICK_TTL
+                        _ck[_kick_key_id(target)] = time.time() + KICK_TTL
                         emit(room, {"type": "control", "action": "kick", "value": {"id": target}, "by": p["name"]})
                     return self.send_json({"ok": True})
                 if action == "clearChat":
@@ -455,7 +653,8 @@ class H(BaseHTTPRequestHandler):
                 if action in room["meta"]:
                     room["meta"][action] = value
                 emit(room, {"type": "control", "action": action, "value": value, "by": p["name"]})
-            return self.send_json({"ok": True, "meta": room["meta"]})
+                _cmeta = dict(room["meta"])
+            return self.send_json({"ok": True, "meta": _cmeta})
 
         if path == "/api/recupload":
             import base64 as _b64
@@ -464,33 +663,53 @@ class H(BaseHTTPRequestHandler):
                 dur = int(body.get("dur") or 0)
             except Exception:
                 dur = 0
+            _rresp = None
+            _rcode = 200
             with lock:
                 room = get_room(code)
                 p = room["peers"].get(body.get("from"))
-                if not p or p["role"] not in PRIVILEGED:
-                    return self.send_json({"error": "sirf captain recording bhej sakta hai"}, 403)
-                if not rid:
-                    return self.send_json({"error": "id missing"}, 400)
-                try:
-                    raw = _b64.b64decode(str(body.get("data") or ""))
-                except Exception:
-                    return self.send_json({"error": "bad data"}, 400)
-                if not raw:
-                    return self.send_json({"error": "empty recording"}, 400)
-                if len(raw) > 12 * 1024 * 1024:
-                    return self.send_json({"error": "recording bahut badi hai"}, 413)
-                recs = room.setdefault("recs", {})
-                recs[rid] = {"data": raw, "dur": dur, "ts": int(time.time())}
-                for _k in list(recs.keys()):
-                    if _k != rid and int(time.time()) - recs[_k].get("ts", 0) > 600:
-                        recs.pop(_k, None)
-                while len(recs) > 3:
-                    recs.pop(next(iter(recs)), None)
-                emit(room, {"type": "signal", "from": body.get("from"), "to": "all",
-                            "payload": {"kind": "recReady", "data": {"id": rid, "dur": dur, "size": len(raw)}}})
+                if not p or not _check_tok(p, body.get("tok", "")):
+                    _rresp = {"error": "bad token / join first"}
+                    _rcode = 401
+                elif p["role"] not in PRIVILEGED:
+                    _rresp = {"error": "sirf captain recording bhej sakta hai"}
+                    _rcode = 403
+                elif not rid:
+                    _rresp = {"error": "id missing"}
+                    _rcode = 400
+            if _rresp is not None:
+                return self.send_json(_rresp, _rcode)
+            _b64s = str(body.get("data") or "")
+            if len(_b64s) > 17 * 1024 * 1024:
+                return self.send_json({"error": "recording bahut badi hai"}, 413)
+            try:
+                raw = _b64.b64decode(_b64s)
+            except Exception:
+                return self.send_json({"error": "bad data"}, 400)
+            if not raw:
+                return self.send_json({"error": "empty recording"}, 400)
+            if len(raw) > 12 * 1024 * 1024:
+                return self.send_json({"error": "recording bahut badi hai"}, 413)
+            _gone = False
+            with lock:
+                room = get_room(code)
+                if body.get("from") not in room["peers"]:
+                    _gone = True
+                else:
+                    GLOBAL_RECS[rid] = {"data": raw, "dur": dur, "ts": int(time.time()), "room": code,
+                                        "toks": {_pid: _pp.get("tok", "") for _pid, _pp in room["peers"].items()}}
+                    while len(GLOBAL_RECS) > 6:
+                        GLOBAL_RECS.pop(next(iter(GLOBAL_RECS)), None)
+                    _old = room.get("recs") or {}
+                    for _k in list(_old.keys()):
+                        _old.pop(_k, None)
+                    emit(room, {"type": "signal", "from": body.get("from"), "to": "all",
+                                "payload": {"kind": "recReady", "data": {"id": rid, "dur": dur, "size": len(raw)}}})
+            if _gone:
+                return self.send_json({"error": "session gaya — dobara join karke recording bhejo"}, 401)
             return self.send_json({"ok": True, "size": len(raw)})
 
-        if path == "/api/google-login":
+
             id_token = body.get("idToken") or ""
             want_role = str(body.get("role") or "Support")
             try:
@@ -498,6 +717,10 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 return self.send_json({"error": "Google login verify failed: " + str(e)}, 401)
             sub = info["sub"]
+            _safe_role = want_role if want_role in ALLOWED_ROLES else "Support"
+            _ce0 = os.environ.get("CAPTAIN_EMAIL", "").strip().lower()
+            if _safe_role in PRIVILEGED and not (_ce0 and str(info.get("email") or "").strip().lower() == _ce0):
+                _safe_role = "Member"
             with lock:
                 profiles = load_profiles()
                 prof = profiles.get(sub)
@@ -505,7 +728,9 @@ class H(BaseHTTPRequestHandler):
                     prof = {"sub": sub, "email": info.get("email", ""),
                             "name": info.get("name", "Player"),
                             "picture": info.get("picture", ""),
-                            "role": want_role if want_role in ALLOWED_ROLES else "Support"}
+                            "role": _safe_role}
+                if prof.get("role") in PRIVILEGED and not (_ce0 and str(prof.get("email") or "").strip().lower() == _ce0):
+                    prof["role"] = "Member"
                 # Google is authoritative for name/photo; role stays as saved
                 prof["email"] = info.get("email", prof.get("email", ""))
                 prof["name"] = info.get("name", prof.get("name", "Player"))
@@ -533,6 +758,8 @@ class H(BaseHTTPRequestHandler):
                 prune(room)
                 if frm not in room["peers"]:
                     return self.send_json({"error": "not in room"}, 400)
+                if not _check_tok(room["peers"].get(frm), body.get("tok", "")):
+                    return self.send_json({"error": "bad token"}, 401)
                 lib = room.setdefault("library", [])
                 if act == "list":
                     return self.send_json({"ok": True, "library": lib})
@@ -562,7 +789,8 @@ class H(BaseHTTPRequestHandler):
             pid = body.get("id")
             with lock:
                 room = get_room(code)
-                p = room["peers"].pop(pid, None)
+                _vp = room["peers"].get(pid)
+                p = room["peers"].pop(pid, None) if _check_tok(_vp, body.get("tok", "")) else None
                 if p:
                     emit(room, {"type": "peer-left", "id": pid, "name": p["name"]})
                 if not room["peers"]:
